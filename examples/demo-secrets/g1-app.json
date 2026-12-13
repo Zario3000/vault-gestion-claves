@@ -1,0 +1,6 @@
+{
+  "DEMO": "DATOS FICTICIOS - NO SON REALES",
+  "app_port": "3001",
+  "jwt_secret": "FICTICIO-g1-jwt-secret-no-usar",
+  "api_key_externa": "FICTICIO-g1-api-key-0000"
+}

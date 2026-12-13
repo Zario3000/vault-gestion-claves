@@ -1,0 +1,62 @@
+# ---------------------------------------------------------------
+# Nada de lo siguiente debe llegar nunca a Git.
+# ---------------------------------------------------------------
+
+# Variables de entorno locales
+.env
+.env.*
+!.env.example
+
+# Material de inicializacion / tokens / credenciales AppRole
+*.token
+*.tokens
+.vault-token
+.bao-token
+*unseal*key*
+*unseal_keys*
+*root-token*
+*root_token*
+init-output*
+init.json
+init.txt
+creds/
+.secrets/
+secrets/
+*.creds
+*.secret
+
+# Certificados y claves privadas
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.csr
+!examples/**/*.example.pem
+
+# Respaldos y datos de Raft
+*.snap
+*.snapshot
+backups/
+vault-backups/
+data/
+raft/
+*.db
+
+# Registros y temporales
+*.log
+*.tmp
+*.bak
+*.bak-*
+tmp/
+
+# Python
+__pycache__/
+*.pyc
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
