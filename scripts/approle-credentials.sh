@@ -6,8 +6,8 @@
 # Cada ejecucion crea un secret_id NUEVO; los anteriores siguen validos
 # hasta caducar (720 h). Para revocar uno concreto consulte docs/operaciones.md.
 #
-# Uso: ./scripts/approle-credentials.sh <g1|g12> [--force]
-#      Requiere un token con permisos sobre auth/approle (admin-secretos o root).
+# Uso: ./scripts/approle-credentials.sh <g1|g12|backup> [--force]
+#      admin-secretos para las apps. Para backup usar un operador de aprovisionamiento.
 #      BAO_CREDS_DIR cambia el destino (defecto: ~/.config/vault-gestion-claves)
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,7 +22,11 @@ for a in "$@"; do
     *) app_arg="$a" ;;
   esac
 done
-app="$(app_fullname "$app_arg")" || die "Indique el sistema: g1 (Control Financiero) o g12 (LexFlow)."
+if [[ $app_arg == backup ]]; then
+  app=p4-backup
+else
+  app="$(app_fullname "$app_arg")" || die "Indique g1, g12 o backup."
+fi
 
 need_cmd bao
 require_unsealed
@@ -46,7 +50,7 @@ secret_id="$(bao write -f -field=secret_id "auth/approle/role/$app/secret-id")"
   [[ -n ${BAO_CACERT:-} ]] && echo "BAO_CACERT=$BAO_CACERT"
   echo "BAO_ROLE_ID=$role_id"
   echo "BAO_SECRET_ID=$secret_id"
-  echo "BAO_SECRET_PREFIX=secret/data/$app"
+  if [[ $app != p4-backup ]]; then echo "BAO_SECRET_PREFIX=secret/data/$app"; fi
 } > "$tmp"
 if (( FORCE )); then mv -T -- "$tmp" "$out"; else ln -T -- "$tmp" "$out"; fi
-ok "Credenciales de $app (puerto $(app_port "$app")) guardadas en $out (modo 600)"
+ok "Credenciales de $app guardadas en $out (modo 600)"

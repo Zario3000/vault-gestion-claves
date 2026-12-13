@@ -156,6 +156,8 @@ done
 echo "### [4/6] tests/test-access.sh"
 # shellcheck source=test-access.sh
 source "$ROOT/tests/test-access.sh"
+check_test_server
+python3 "$ROOT/tests/transit.py"
 
 echo "### [5/6] Credenciales y clientes"
 ROOT_TOKEN="$BAO_TOKEN"
@@ -173,6 +175,9 @@ for group in g1-control-financiero g12-lexflow; do
   env -u BAO_TOKEN "$ROOT/examples/curl/read-secret.sh" "$file" app
   env -u BAO_TOKEN python3 "$ROOT/examples/python/openbao_client.py" "$file" database
   env -u BAO_TOKEN node "$ROOT/examples/node/openbao-client.js" "$file" app
+  if [[ $PROFILE == server ]]; then
+    env -u BAO_TOKEN python3 "$ROOT/tests/load.py" "$file" "$SERVER_PID"
+  fi
   accessor="$(bao list -format=json "auth/approle/role/$group/secret-id" |
     python3 -c 'import json,sys; a,=json.load(sys.stdin); print(a)')"
   bao write "auth/approle/role/$group/secret-id-accessor/destroy" secret_id_accessor="$accessor" >/dev/null
@@ -180,6 +185,20 @@ for group in g1-control-financiero g12-lexflow; do
   [[ $(code POST auth/token/revoke-self "$BAO_TOKEN") == 204 ]]
   BAO_TOKEN="$ROOT_TOKEN"
 done
+
+if [[ $PROFILE == server ]]; then
+  check_test_server
+  "$ROOT/scripts/approle-credentials.sh" backup
+  mv "$T/creds/p4-backup.env" "$T/creds/approle.env"
+  env -u BAO_TOKEN CREDENTIALS_DIRECTORY="$T/creds" BACKUP_DIR="$T/timer" \
+    "$ROOT/scripts/backup.sh" --scheduled
+  (cd "$T/timer" && sha256sum --check ./*.sha256)
+  accessor="$(bao list -format=json auth/approle/role/p4-backup/secret-id |
+    python3 -c 'import json,sys; a,=json.load(sys.stdin); print(a)')"
+  bao write auth/approle/role/p4-backup/secret-id-accessor/destroy secret_id_accessor="$accessor" >/dev/null
+  rm -- "$T/creds/approle.env"
+  echo "OK: copia con identidad exclusiva del timer"
+fi
 
 echo "### [6/6] Persistencia Raft tras reinicio"
 kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null || true; SERVER_PID=""
@@ -194,9 +213,32 @@ unseal_test
 echo "OK: los secretos persisten (G12 app_port=3012)"
 ui_html="$(curl -q -fsS ${BAO_CACERT:+--cacert "$BAO_CACERT"} "$BAO_ADDR/ui/")"
 if grep -qi 'openbao' <<<"$ui_html"; then echo "OK: la interfaz web responde en /ui/"; else echo "FALLA: /ui/ no devolvio la interfaz"; exit 1; fi
-"$BAO" operator raft snapshot save "$T/test.snap" >/dev/null
-[[ -s $T/test.snap ]]
-echo "OK: snapshot Raft generado"
+# Restauracion exclusivamente en esta instancia y con su propia copia.
+check_test_server
+[[ $BAO_ADDR == *://127.0.0.1:18200 && $T == /tmp/p4-test.* && -d $T/data ]]
+BACKUP_DIR="$T/restore" "$ROOT/scripts/backup.sh"
+copies=("$T/restore/"*.snap)
+[[ ${#copies[@]} == 1 && -s ${copies[0]} ]]
+(cd "$T/restore" && sha256sum --check ./*.sha256)
+bao kv put -mount=secret _prueba-admin/restore estado=posterior >/dev/null
+[[ $(bao kv get -mount=secret -field=estado _prueba-admin/restore) == posterior ]]
+check_test_server
+bao operator raft snapshot restore "${copies[0]}"
+for _ in $(seq 1 45); do
+  if [[ $(vault_state) == sealed ]]; then unseal_test; fi
+  if bao kv get -mount=secret -field=app_port g12-lexflow/app 2>/dev/null | grep -x 3012 >/dev/null &&
+     [[ $(api_curl -H @<(printf 'X-Vault-Token: %s\n' "$BAO_TOKEN") -o /dev/null -w '%{http_code}' "$BAO_ADDR/v1/secret/data/_prueba-admin/restore") == 404 ]]; then
+    break
+  fi
+  sleep 1
+done
+check_test_server
+[[ $(api_curl -H @<(printf 'X-Vault-Token: %s\n' "$BAO_TOKEN") -o /dev/null -w '%{http_code}' "$BAO_ADDR/v1/secret/data/_prueba-admin/restore") == 404 ]]
+for group in g1-control-financiero g12-lexflow; do
+  [[ $(bao kv get -mount=secret -field=app_port "$group/app") == "$(app_port "$group")" ]]
+  [[ $(bao read -field=latest_version "transit/keys/$group") == 2 ]]
+done
+echo "OK: restauracion Raft y versiones Transit"
 [[ -s $T/audit/audit.log ]]
 echo "OK: el registro de auditoria contiene eventos"
 # La auditoria NO debe contener secretos en claro (usan HMAC)
@@ -209,4 +251,8 @@ PY
 
 cleanup
 trap - EXIT
+[[ ! -e $T ]]
+listeners="$(ss -H -ltn 'sport = :18200 or sport = :18201')"
+[[ -z $listeners ]] || die "Quedaron puertos de prueba ocupados"
+echo "OK: sin directorio temporal ni listeners del sandbox"
 echo "SANDBOX COMPLETADO CON EXITO"

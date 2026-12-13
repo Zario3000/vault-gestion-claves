@@ -16,3 +16,11 @@ path "secret/data/g12-lexflow/*" {
 path "secret/metadata/g12-lexflow/*" {
   capabilities = ["read", "list"]
 }
+
+# Solo uso de la clave preexistente, sin gestion ni creacion implicita.
+path "transit/encrypt/g12-lexflow" {
+  capabilities = ["update"]
+}
+path "transit/decrypt/g12-lexflow" {
+  capabilities = ["update"]
+}

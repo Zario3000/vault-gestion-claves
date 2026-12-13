@@ -1,5 +1,7 @@
 # Arquitectura
 
+El proceso Node o Astro SSR autentica su propia identidad AppRole. Consulta KV v2 y usa Transit sobre una clave exclusiva. El texto cifrado se almacena en la aplicación. El navegador solo accede al backend de su grupo. El perfil privado cambia el listener de la API y conserva 8201 en loopback. El rol separado p4-backup alimenta el timer opcional de snapshots. El siguiente dibujo representa el perfil local.
+
 ```
                       Ubuntu 24.04 (WSL2 o Server)
  ┌──────────────────────────────────────────────────────────────────┐
@@ -26,6 +28,7 @@
 | Servicio del paquete + *drop-in* | No se mantiene una unidad propia; el paquete ya trae `ProtectSystem`, `PrivateTmp`, `NoNewPrivileges`, `MemorySwapMax=0`. |
 | Raft (almacenamiento integrado) | No requiere PostgreSQL ni otro servicio. Nodo único; ampliable. |
 | KV v2 en `secret/` | Versionado de secretos, rollback y recuperación de borrados. |
+| Transit en `transit/` | AES-256-GCM por sistema, uso sin exportar claves y rotación administrativa. |
 | AppRole (un rol por sistema) | Es la autenticación pensada para aplicaciones (role_id + secret_id), con tokens de corta vida. |
 | Auditoría declarativa en `openbao.hcl` | OpenBao 2.7 no deja habilitarla por API. |
 | Sin `disable_mlock` | Campo no soportado en 2.7 (genera un WARN). |

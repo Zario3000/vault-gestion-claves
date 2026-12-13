@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Configura una boveda ya inicializada y desbloqueada:
 #   1. Motor de secretos KV v2 en secret/
-#   2. Politicas: g1-control-financiero, g12-lexflow, admin-secretos y purga-kv
+#   2. Transit y politicas de aplicaciones, administracion, rotacion y copia
 #   3. Autenticacion AppRole (un rol por sistema, con su politica)
 #   4. Verifica que la auditoria (definida en openbao.hcl) este activa
 #   5. (opcional, --demo) secretos de demostracion FICTICIOS
@@ -50,10 +50,36 @@ else
   ok "KV v2 habilitado en secret/"
 fi
 
-# ---- 2. Politicas ----
-info "Politicas"
 APPS=(g1-control-financiero g12-lexflow)
-for p in "${APPS[@]}" admin-secretos purga-kv; do
+info "Transit"
+mounts="$(bao secrets list -format=json)"
+kind="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("transit/", {}).get("type", "missing"))' <<<"$mounts")"
+case "$kind" in
+  missing) bao secrets enable -path=transit transit >/dev/null ;;
+  transit) ;;
+  *) die "transit/ ocupado por otro motor" ;;
+esac
+for app in "${APPS[@]}"; do
+  key="transit/keys/$app"
+  # Solo crear en caso de ausencia (HTTP 404), nunca rotar durante setup.
+  status="$(printf 'X-Vault-Token: %s\n' "$BAO_TOKEN" |
+    curl -q -sS --max-time 10 ${BAO_CACERT:+--cacert "$BAO_CACERT"} -H @- -o /dev/null -w '%{http_code}' "$BAO_ADDR/v1/$key")"
+  case "$status" in
+    200) ;;
+    404) bao write "$key" type=aes256-gcm96 exportable=false allow_plaintext_backup=false >/dev/null ;;
+    *) die "Error HTTP $status al consultar $key" ;;
+  esac
+  bao read -format=json "$key" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)["data"]
+if (d["type"] != "aes256-gcm96" or d["exportable"] or d["allow_plaintext_backup"]
+        or d["deletion_allowed"] or d["derived"] or d["latest_version"] < 1):
+    sys.exit("Clave Transit incompatible, revise su configuracion")'
+  ok "$key verificada"
+done
+
+info "Politicas"
+for p in "${APPS[@]}" admin-secretos purga-kv transit-rotacion backup-raft; do
   bao policy write "$p" "$REPO_ROOT/policies/$p.hcl" >/dev/null
   ok "politica $p"
 done
@@ -75,6 +101,10 @@ for app in "${APPS[@]}"; do
     bind_secret_id=true >/dev/null
   ok "rol $app  (politica $app, token 1h/max 4h, puerto del sistema: $(app_port "$app"))"
 done
+
+bao write auth/approle/role/p4-backup token_policies=backup-raft \
+  token_ttl=10m token_max_ttl=10m secret_id_ttl=720h secret_id_num_uses=0 \
+  bind_secret_id=true >/dev/null
 
 # ---- 4. Auditoria (declarativa: se define en el archivo de configuracion) ----
 info "Auditoria"

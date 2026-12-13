@@ -1,4 +1,25 @@
-# Bóveda digital abierta (OpenBao) y gestión de claves
+# P4 · Bóveda digital abierta y gestión de claves con OpenBao
+
+## Entrega de Sistemas Operativos
+
+Base de referencia `062d479` en `jhon10-a`. La etapa 1 tiene [99 comprobaciones estáticas](docs/evidencias/etapa1/pruebas-estaticas-corregidas.txt) y 88 funcionales por perfil ([HTTPS](docs/evidencias/etapa1/pruebas-funcionales-https.txt), [HTTP local](docs/evidencias/etapa1/pruebas-funcionales-http.txt)). Esos registros son históricos. La entrega ampliada se valida por separado.
+
+| Necesidad | Guía |
+|---|---|
+| Instalar desde cero o actualizar una VM existente | [Ubuntu Server](docs/instalacion-ubuntu.md) |
+| Comunicar máquinas VMware mediante TLS | [Red privada y firewall](docs/red-privada.md) |
+| Integrar el backend en 3001 | [G1 Control Financiero](docs/integracion-g1.md) |
+| Integrar el backend en 3012 | [G12 LexFlow](docs/integracion-g12.md) |
+| Rotar claves, medir recursos, programar copias y recuperar | [Operación y evaluación](docs/operacion-final.md) |
+| Revisar alcance, pruebas y tareas pendientes | [Lista de entrega](docs/entrega.md) |
+
+**Validación integral en Ubuntu** desde la raíz del proyecto, con el servicio instalado y activo, sin sudo ni token de la instancia persistente.
+
+```bash
+python3 tests/validate.py
+```
+
+El resultado queda en una carpeta privada nueva bajo HOME. El script devuelve error ante una prueba fallida. Comprueba los recursos efectivos de systemd en modo lectura y utiliza instancias desechables para las pruebas funcionales, carga y restauración. No instala servicios ni aplica políticas a la bóveda persistente.
 
 Proyecto final del curso de Sistemas Operativos. Instala **OpenBao** de forma nativa en Ubuntu 24.04
 (WSL2 o Ubuntu Server), sin Docker, administrado con **systemd**, con almacenamiento **Raft**,
@@ -9,7 +30,7 @@ secretos en **KV v2**, interfaz web y acceso separado para dos sistemas:
 | G1 Control Financiero | 3001 | `secret/g1-control-financiero/` | `g1-control-financiero` |
 | G12 LexFlow | 3012 | `secret/g12-lexflow/` | `g12-lexflow` |
 
-OpenBao escucha en el puerto **8200** (API y UI). Cada sistema solo puede **leer** sus propios secretos.
+OpenBao escucha en el puerto **8200** (API y UI). Cada sistema solo puede **leer** sus propios secretos KV y usar su clave Transit para cifrar y descifrar. El motor se aprovisiona con setup y el operador de rotación es independiente.
 
 > Todos los secretos incluidos son **ficticios**. Nada sensible se guarda en Git (ver [Seguridad](#seguridad)).
 
@@ -20,9 +41,9 @@ OpenBao escucha en el puerto **8200** (API y UI). Cada sistema solo puede **leer
 ```
 scripts/      install, start, status, init-vault, unseal, setup-vault, approle-credentials, backup, uninstall
 config/       openbao.wsl.hcl (HTTP en loopback) · openbao.server.hcl (HTTPS) · systemd/10-local.conf
-policies/     g1-control-financiero.hcl · g12-lexflow.hcl · admin-secretos.hcl · purga-kv.hcl
-examples/     demo-secrets/ (JSON ficticios) · curl/ · python/ · node/
-tests/        static-checks.sh · test-access.sh · sandbox-test.sh
+policies/     G1 · G12 · admin-secretos · purga-kv · transit-rotacion · backup-raft
+examples/     demo-secrets/ (JSON ficticios) · curl/ · python/ · node/ · astro/
+tests/        validate.py · estáticas · clientes · sandbox · Transit · carga
 docs/         arquitectura · seguridad · wsl2-vs-server · integracion-sistemas · operaciones · postgresql-opcional
 .env.example  variables no sensibles (copiar a .env si hace falta)
 ```
@@ -41,7 +62,7 @@ docs/         arquitectura · seguridad · wsl2-vs-server · integracion-sistema
 ## 3. Instalación
 
 ```bash
-git clone <URL-DEL-REPOSITORIO> vault-gestion-claves
+git clone --branch jhon10-a --single-branch https://github.com/Zario3000/vault-gestion-claves.git
 cd vault-gestion-claves
 
 # 1) Simulación: muestra qué haría, no modifica nada ni pide sudo
@@ -80,7 +101,7 @@ Diferencias entre perfiles: [docs/wsl2-vs-server.md](docs/wsl2-vs-server.md).
 ./scripts/start.sh            # inicia el servicio y espera a que responda
 ./scripts/init-vault.sh       # UNA sola vez: genera claves de desbloqueo y root token
 ./scripts/unseal.sh           # introduce K claves (entrada oculta)
-./scripts/setup-vault.sh --demo   # KV v2, políticas, AppRole, secretos ficticios
+./scripts/setup-vault.sh --demo   # Solo laboratorio. Sin --demo para sistemas reales
 ./scripts/status.sh
 ```
 
@@ -88,7 +109,7 @@ Diferencias entre perfiles: [docs/wsl2-vs-server.md](docs/wsl2-vs-server.md).
 
 **`setup-vault.sh`** pide un token (variable `BAO_TOKEN` o entrada oculta; use el root token solo aquí). Es idempotente y no sobrescribe secretos existentes. Se niega a tocar `secret/` si ya existe un motor que no sea KV v2.
 
-Interfaz web: **http://localhost:8200/ui/**. En WSL2 se abre también desde el navegador de Windows, porque WSL reenvía `localhost` de Windows a los puertos que escuchan en `127.0.0.1` dentro de Linux. Inicie sesión con *Token*.
+La interfaz local de Ubuntu Server usa **https://127.0.0.1:8200/ui/** con su certificado de confianza. En el laboratorio WSL2 se usa **http://localhost:8200/ui/** mediante reenvío de localhost. VMware no comparte el localhost del anfitrión.
 
 Si Windows no abre `localhost:8200`: **no use la IP de WSL** (`wsl hostname -I`); el listener es solo loopback y esa IP no responde (comprobado). Revise en cambio:
 
@@ -207,4 +228,4 @@ El usuario de sistema `openbao` se conserva (para quitarlo: `sudo userdel openba
 - No hay código de G1 ni G12 en este repositorio: los ejemplos son genéricos y las preguntas pendientes para cada equipo están en [docs/integracion-sistemas.md](docs/integracion-sistemas.md).
 - Nodo único (sin alta disponibilidad). Raft lo permite ampliar, pero queda fuera del alcance.
 - Restaurar un snapshot en una instalación *nueva* con otras claves no está validado; el procedimiento verificado es restaurar en la misma instancia o conservar el directorio de datos.
-- El servicio systemd real (`start.sh`/`status.sh` sobre `systemctl`) y `install.sh` (modo real) deben ejecutarse en su máquina; en el desarrollo solo se simularon con `--dry-run`.
+- La ampliación debe validarse en la VM con las unidades y cuotas que se usen en la entrega. La aplicación de ejemplo Astro no contiene el código de negocio de los compañeros.

@@ -1,6 +1,6 @@
 # Integración de G1 y G12
 
-Aún no tenemos el código de **G1 Control Financiero** (puerto 3001) ni de **G12 LexFlow** (puerto 3012). Este documento fija lo que ya está listo y lo que debemos pedir a cada equipo antes de integrar. No se ha inventado ninguna integración.
+Use las guías independientes de [G1 Control Financiero](integracion-g1.md) y [G12 LexFlow](integracion-g12.md). Hay clientes reutilizables y un endpoint Astro de servidor. La aceptación de negocio requiere el código y los datos acordados con cada equipo.
 
 ## Lo que ya está listo (por sistema)
 
@@ -10,11 +10,12 @@ Aún no tenemos el código de **G1 Control Financiero** (puerto 3001) ni de **G1
 | Rol AppRole | `auth/approle/role/g1-control-financiero` | `auth/approle/role/g12-lexflow` |
 | Prefijo de secretos (API) | `secret/data/g1-control-financiero/<nombre>` | `secret/data/g12-lexflow/<nombre>` |
 | Secretos de demo | `database`, `app` | `database`, `app` |
-| Permisos | Solo lectura de lo suyo | Solo lectura de lo suyo |
+| KV v2 | Lectura y metadatos propios | Lectura y metadatos propios |
+| Transit | encrypt/decrypt sobre g1-control-financiero | encrypt/decrypt sobre g12-lexflow |
 | Tokens | 1 h (máx. 4 h) | 1 h (máx. 4 h) |
 | Credenciales | `./scripts/approle-credentials.sh g1` | `./scripts/approle-credentials.sh g12` |
 
-Contrato de lo que la aplicación recibe: `BAO_ADDR`, `BAO_ROLE_ID`, `BAO_SECRET_ID` (más `BAO_CACERT` con HTTPS). Con eso hace `POST /v1/auth/approle/login` y lee `GET /v1/secret/data/<sistema>/<nombre>`. Ver `examples/`.
+Cada aplicación recibe BAO_ADDR, BAO_ROLE_ID, BAO_SECRET_ID, BAO_SECRET_PREFIX y BAO_CACERT para la CA propia. El cliente consulta KV y Transit desde el backend. Cada ruta de Transit lleva el nombre exacto del grupo.
 
 ## Campos de los secretos de demo (ficticios)
 

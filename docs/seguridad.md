@@ -18,12 +18,9 @@ No convierta ese HTTP en "seguro" cambiando la dirección a `0.0.0.0` o a una IP
 
 1. Obtenga un certificado para el nombre DNS del servidor (CA interna o Let's Encrypt). Debe incluir ese nombre en el SAN.
 2. Copie `fullchain.pem` y la clave a `/opt/openbao/tls/` con `openbao:openbao`, modo `0600` para la clave, y apunte `tls_cert_file`/`tls_key_file` en `/etc/openbao/openbao.hcl` (como en `config/openbao.server.hcl`).
-3. Ajuste `api_addr` al nombre público (`https://vault.ejemplo.org:8200`) y, si hay más clientes, cambie `address` a la **IP privada** del servidor (nunca `0.0.0.0` ni IP pública) con firewall:
-   ```bash
-   sudo ufw allow from 10.0.0.0/24 to any port 8200 proto tcp
-   ```
+3. Para VMware use el [generador de perfil privado](red-privada.md), con SAN de IP y reglas por dirección de origen. Mantenga el clúster local y no exponga públicamente la API ni la UI.
 4. Reinicie y desbloquee: `sudo systemctl restart openbao && ./scripts/unseal.sh`.
-5. En los clientes use `https://` y confíe en su CA: `BAO_CACERT=/ruta/ca.pem` (CLI), `--cacert` (curl), `NODE_EXTRA_CA_CERTS` (Node).
+5. En los clientes use HTTPS y la ruta de la CA local. Los ejemplos de P4 leen BAO_CACERT del archivo, incluido Node. No use redirecciones para enviar credenciales.
 6. Nunca use `curl -k` ni `verify=False`; las pruebas lo prohíben.
 
 El certificado autofirmado que genera `install.sh --profile server` es solo para probar el flujo HTTPS en el propio servidor.

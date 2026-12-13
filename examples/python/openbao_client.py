@@ -1,89 +1,143 @@
-#!/usr/bin/env python3
-"""Cliente minimo de OpenBao por API HTTP (solo biblioteca estandar).
-
-Muestra el patron que debe seguir un sistema (G1: puerto 3001, G12: puerto
-3012) al arrancar: login con AppRole, leer sus secretos y renovar el token.
-
-Uso de demostracion (no imprime valores, solo nombres de campos):
-    python3 openbao_client.py ~/.config/vault-gestion-claves/g1-control-financiero.env database
-
-El archivo de credenciales lo genera scripts/approle-credentials.sh.
-"""
+"""Cliente AppRole de servidor. Solo usa la biblioteca estandar."""
+import base64
 import json
 import os
+import re
 import ssl
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 
 
 def load_env_file(path):
-    env = {}
     with open(path, encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                k, v = line.split("=", 1)
-                env[k.strip()] = v.strip()
-    return env
+        return dict(line.strip().split("=", 1) for line in fh
+                    if "=" in line and not line.lstrip().startswith("#"))
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
 
 
 class OpenBaoClient:
     def __init__(self, addr, role_id, secret_id, secret_prefix, cacert=None):
         self.addr = addr.rstrip("/")
-        self.role_id = role_id
-        self.secret_id = secret_id
-        self.prefix = secret_prefix.strip("/")
-        self.ctx = ssl.create_default_context(cafile=cacert) if addr.startswith("https") else None
+        if not re.fullmatch(r"https://[a-zA-Z0-9.-]+(:\d+)?|http://127\.0\.0\.1:(8200|18200)", self.addr):
+            raise ValueError("Direccion no permitida")
+        if secret_prefix not in ("secret/data/g1-control-financiero", "secret/data/g12-lexflow"):
+            raise ValueError("Grupo no permitido")
+        self.role_id, self.secret_id = role_id, secret_id
+        self.prefix = secret_prefix
+        self.key = secret_prefix.split("/")[-1]
+        self.lock = threading.RLock()
         self.token = None
-        self.token_expires_at = 0.0
+        self.refresh = self.expiry = 0
+        self.renewable = False
+        self.opener = urllib.request.build_opener(
+            NoRedirect(), urllib.request.ProxyHandler({}),
+            urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=cacert)))
 
-    def _request(self, method, path, body=None, auth=True):
+    def _request(self, method, path, body=None, token=None):
         data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(f"{self.addr}/v1/{path}", data=data, method=method)
-        if auth:
-            req.add_header("X-Vault-Token", self.token)
-        with urllib.request.urlopen(req, timeout=10, context=self.ctx) as resp:
-            return json.load(resp)
+        req = urllib.request.Request(f"{self.addr}/v1/{path}", data=data, method=method,
+                                     headers={"Content-Type": "application/json"})
+        if token:
+            req.add_header("X-Vault-Token", token)
+        for attempt in range(3):
+            try:
+                with self.opener.open(req, timeout=10) as resp:
+                    return {} if resp.status == 204 else json.load(resp)
+            except urllib.error.HTTPError as error:
+                if method != "GET" or attempt == 2 or error.code not in (429, 502, 503, 504):
+                    raise
+            except (urllib.error.URLError, TimeoutError):
+                if method != "GET" or attempt == 2:
+                    raise
+            time.sleep(0.1 * 2**attempt)
 
     def login(self):
-        res = self._request(
-            "POST", "auth/approle/login",
-            {"role_id": self.role_id, "secret_id": self.secret_id}, auth=False,
-        )["auth"]
-        self.token = res["client_token"]
-        # Renovar antes de que caduque (al 80 % de la vida del token)
-        self.token_expires_at = time.time() + res["lease_duration"] * 0.8
+        with self.lock:
+            now = time.monotonic()
+            if self.token and now < self.refresh:
+                return
+            auth = None
+            if self.token and self.renewable and now < self.expiry:
+                try:
+                    auth = self._request("POST", "auth/token/renew-self", {}, self.token)["auth"]
+                except urllib.error.HTTPError as error:
+                    if error.code not in (400, 403):
+                        raise
+            if not auth:
+                auth = self._request("POST", "auth/approle/login", {
+                    "role_id": self.role_id, "secret_id": self.secret_id})["auth"]
+            ttl = auth["lease_duration"]
+            if ttl <= 0 or not auth["client_token"]:
+                raise ValueError("Token invalido")
+            self.token = auth["client_token"]
+            self.refresh, self.expiry = now + 0.8 * ttl, now + ttl
+            self.renewable = auth.get("renewable", False)
 
-    def _ensure_token(self):
-        if not self.token or time.time() >= self.token_expires_at:
-            self.login()  # lo mas simple y robusto: volver a autenticar
+    def _use(self, path, body=None):
+        with self.lock:
+            self.login()
+            token = self.token
+        try:
+            return self._request("GET" if body is None else "POST", path, body, token)["data"]
+        except urllib.error.HTTPError as error:
+            if error.code == 403:
+                try:
+                    self._request("GET", "auth/token/lookup-self", token=token)
+                except urllib.error.HTTPError as lookup:
+                    if lookup.code == 403:
+                        with self.lock:
+                            if self.token == token:
+                                self.token = None
+                raise PermissionError("Acceso denegado") from None
+            raise
 
     def read_secret(self, name):
-        """Devuelve el diccionario de campos de secret/<sistema>/<name> (KV v2)."""
-        self._ensure_token()
-        try:
-            return self._request("GET", f"{self.prefix}/{name}")["data"]["data"]
-        except urllib.error.HTTPError as exc:
-            if exc.code == 403:
-                raise PermissionError(f"Sin permiso para leer {self.prefix}/{name}") from exc
-            raise
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+", name):
+            raise ValueError("Nombre invalido")
+        return self._use(f"{self.prefix}/{name}")["data"]
+
+    def encrypt(self, value):
+        text = base64.b64encode(value.encode()).decode()
+        return self._use(f"transit/encrypt/{self.key}", {"plaintext": text})["ciphertext"]
+
+    def decrypt(self, ciphertext):
+        text = self._use(f"transit/decrypt/{self.key}", {"ciphertext": ciphertext})["plaintext"]
+        return base64.b64decode(text, validate=True).decode()
+
+    def close(self):
+        with self.lock:
+            token, self.token = self.token, None
+            if token:
+                self._request("POST", "auth/token/revoke-self", {}, token)
+
+
+def from_file(path):
+    env = load_env_file(os.path.expanduser(path))
+    return OpenBaoClient(env["BAO_ADDR"], env["BAO_ROLE_ID"], env["BAO_SECRET_ID"],
+                         env["BAO_SECRET_PREFIX"], env.get("BAO_CACERT"))
 
 
 def main():
-    if len(sys.argv) < 2:
-        sys.exit(__doc__)
-    env = load_env_file(os.path.expanduser(sys.argv[1]))
-    name = sys.argv[2] if len(sys.argv) > 2 else "database"
-    client = OpenBaoClient(
-        env["BAO_ADDR"], env["BAO_ROLE_ID"], env["BAO_SECRET_ID"],
-        env["BAO_SECRET_PREFIX"], env.get("BAO_CACERT"),
-    )
-    secret = client.read_secret(name)
-    print(f"Secreto '{name}' leido correctamente. Campos: {sorted(secret)}")
-    # En una aplicacion real: usar secret["db_password"], etc. NUNCA imprimirlos ni registrarlos.
+    client = from_file(sys.argv[1])
+    try:
+        if not client.read_secret(sys.argv[2] if len(sys.argv) > 2 else "database"):
+            raise ValueError()
+        if client.decrypt(client.encrypt("demo")) != "demo":
+            raise ValueError()
+        print("Python: KV y Transit correctos")
+    finally:
+        client.close()
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        sys.exit("Fallo del cliente Python")

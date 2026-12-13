@@ -19,3 +19,11 @@ path "secret/data/g1-control-financiero/*" {
 path "secret/metadata/g1-control-financiero/*" {
   capabilities = ["read", "list"]
 }
+
+# Solo uso de la clave preexistente, sin gestion ni creacion implicita.
+path "transit/encrypt/g1-control-financiero" {
+  capabilities = ["update"]
+}
+path "transit/decrypt/g1-control-financiero" {
+  capabilities = ["update"]
+}

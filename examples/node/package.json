@@ -1,0 +1,9 @@
+{
+  "name": "@p4/openbao-client",
+  "private": true,
+  "version": "1.0.0",
+  "type": "commonjs",
+  "main": "openbao-client.js",
+  "files": ["openbao-client.js"],
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,21 @@
+[Unit]
+Description=Snapshot Raft P4
+After=openbao.service
+
+[Service]
+Type=oneshot
+User=p4-backup
+Group=p4-backup
+StateDirectory=p4-backup
+StateDirectoryMode=0700
+Environment=BACKUP_DIR=/var/lib/p4-backup
+Environment=BAO_ADDR=https://127.0.0.1:8200
+Environment=BAO_CACERT=/etc/openbao/server-ca.crt
+LoadCredential=approle.env:/etc/p4-backup/approle.env
+ExecStart=/bin/bash /usr/local/lib/p4/scripts/backup.sh --scheduled
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+TimeoutStartSec=10min

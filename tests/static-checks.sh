@@ -128,7 +128,7 @@ for pair in "g1-control-financiero:g12-lexflow" "g12-lexflow:g1-control-financie
   a="${pair%%:*}"; o="${pair##*:}"; f="policies/$a.hcl"
   t "$f: solo menciona rutas propias" bash -c "! grep -E '^[^#]*path' '$f' | grep -v '$a' | grep -q ."
   t "$f: no menciona al otro sistema en rutas" bash -c "! grep -E '^[^#]*path' '$f' | grep -q '$o'"
-  t "$f: sin comodines amplios (secret/*, +, sudo, delete, update, create)" bash -c "! grep -E '^[^#]*(\"secret/\*\"|sudo|\"delete\"|\"update\"|\"create\"|\"patch\")' '$f'"
+  t "$f: permisos exactos de KV y Transit" "$python_cmd" tests/check-policy.py "$a"
   t "$f: sin acceso a sys/" bash -c "! grep -E '^[^#]*path *\"sys/' '$f'"
 done
 t "admin-secretos no concede sudo ni sys/raw ni sys/seal" bash -c "! grep -E '^[^#]*(sudo|sys/raw|sys/seal|sys/audit-hash)' policies/admin-secretos.hcl"

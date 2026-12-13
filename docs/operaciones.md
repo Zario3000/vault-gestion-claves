@@ -1,5 +1,7 @@
 # Operaciones frecuentes
 
+Para la entrega ampliada consulte [rotación, cgroups, timer y restauración](operacion-final.md). La validación completa es `python3 tests/validate.py`. El procedimiento de etapa 1 se conserva como referencia histórica.
+
 Los comandos `bao ...` de este documento se escriben a mano, y el CLI usa por defecto `https://127.0.0.1:8200`. En el perfil WSL (HTTP) defina antes la dirección, o fallarán con *"server gave HTTP response to HTTPS client"*:
 
 ```bash
@@ -11,8 +13,9 @@ Los comandos necesitan además un token. Use un token de administración, no el 
 
 ```bash
 read -rs BAO_TOKEN; export BAO_TOKEN                 # entrada oculta en sesión privada
-bao token create -policy=admin-secretos -ttl=8h      # copie el "token" que muestra
-unset BAO_TOKEN; read -rs BAO_TOKEN; export BAO_TOKEN   # pegue el token admin (entrada oculta)
+admin="$(bao token create -field=token -policy=admin-secretos -ttl=8h)" || unset BAO_TOKEN
+export BAO_TOKEN="${admin:?No se pudo crear el token}"
+unset admin
 ```
 
 ## Cargar o cambiar un secreto real
@@ -20,7 +23,8 @@ unset BAO_TOKEN; read -rs BAO_TOKEN; export BAO_TOKEN   # pegue el token admin (
 ```bash
 # Valor sensible por entrada estándar: no queda en el historial ni en ps
 read -rs PGPASS
-bao kv patch -mount=secret g1-control-financiero/database db_password=- <<<"$PGPASS"; unset PGPASS
+printf '%s' "$PGPASS" | bao kv patch -mount=secret g1-control-financiero/database db_password=-
+unset PGPASS
 
 # Crear un secreto nuevo con varios campos (los no sensibles pueden ir en línea)
 bao kv put -mount=secret g12-lexflow/api db_host=10.0.0.5 usuario=lexflow_app

@@ -8,10 +8,8 @@
 # server.key por un certificado emitido por su CA (ver docs/seguridad.md).
 #
 # Por defecto escucha SOLO en loopback: los sistemas G1 y G12 corren en
-# el mismo servidor. Para atender a otros equipos de una red privada,
-# cambie 127.0.0.1 por la IP privada del servidor (nunca 0.0.0.0, nunca
-# una IP publica), actualice api_addr y restrinja el puerto 8200 con
-# firewall (ufw allow from <subred> to any port 8200 proto tcp).
+# el mismo servidor. Para otras VM use scripts/private-profile.py y
+# docs/red-privada.md. Mantenga 8201 local y limite 8200 por IP de origen.
 # =====================================================================
 
 ui = true
