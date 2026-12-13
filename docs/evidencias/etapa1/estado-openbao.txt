@@ -1,0 +1,10 @@
+== Servicio systemd ==
+  activo:      active
+  habilitado:  enabled
+== Binario ==
+  OpenBao v2.7.3 (0439ef5812538733afb277b4445a54706edc1db7), committed 2026-11-19T20:06:41Z
+== Puerto 8200 ==
+  State  Recv-Q Send-Q Local Address:Port Peer Address:Port
+  LISTEN 0      4096       127.0.0.1:8200      0.0.0.0:*   
+== Boveda (https://127.0.0.1:8200) ==
+  SELLADA -> ./scripts/unseal.sh

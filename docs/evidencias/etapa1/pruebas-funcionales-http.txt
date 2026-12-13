@@ -1,0 +1,163 @@
+### [1/6] Arranque con config/openbao.wsl.hcl (http://127.0.0.1:18200)
+OpenBao v2.7.3 (0439ef5812538733afb277b4445a54706edc1db7), committed 2026-11-19T20:06:41Z
+OK: arranque sin avisos ni errores (la config del repo es valida para esta version)
+OK: arranca SIN inicializar (no hay auto-inicializacion)
+### [2/6] Inicializacion (1 clave, solo para la prueba)
+OK: boveda inicializada y desbloqueada
+### [3/6] setup-vault.sh --demo
+[INFO] Motor de secretos KV v2 en secret/
+[ OK ] KV v2 habilitado en secret/
+[INFO] Politicas
+[ OK ] politica g1-control-financiero
+[ OK ] politica g12-lexflow
+[ OK ] politica admin-secretos
+[ OK ] politica purga-kv
+[INFO] Autenticacion AppRole
+[ OK ] approle/ habilitado
+[ OK ] rol g1-control-financiero  (politica g1-control-financiero, token 1h/max 4h, puerto del sistema: 3001)
+[ OK ] rol g12-lexflow  (politica g12-lexflow, token 1h/max 4h, puerto del sistema: 3012)
+[INFO] Auditoria
+[ OK ] dispositivo de auditoria to-file/ activo (definido en openbao.hcl)
+[INFO] Secretos de demostracion (FICTICIOS)
+[ OK ] secret/g1-control-financiero/database creado
+[ OK ] secret/g1-control-financiero/app creado
+[ OK ] secret/g12-lexflow/database creado
+[ OK ] secret/g12-lexflow/app creado
+
+[ OK ] Configuracion terminada.
+Siguiente: ./scripts/approle-credentials.sh g1   (y g12)  y  ./tests/test-access.sh
+### [3b] setup-vault.sh de nuevo (idempotencia)
+[INFO] Motor de secretos KV v2 en secret/
+[ OK ] secret/ ya es KV v2
+[INFO] Politicas
+[ OK ] politica g1-control-financiero
+[ OK ] politica g12-lexflow
+[ OK ] politica admin-secretos
+[ OK ] politica purga-kv
+[INFO] Autenticacion AppRole
+[ OK ] approle/ ya esta habilitado
+[ OK ] rol g1-control-financiero  (politica g1-control-financiero, token 1h/max 4h, puerto del sistema: 3001)
+[ OK ] rol g12-lexflow  (politica g12-lexflow, token 1h/max 4h, puerto del sistema: 3012)
+[INFO] Auditoria
+[ OK ] dispositivo de auditoria to-file/ activo (definido en openbao.hcl)
+[INFO] Secretos de demostracion (FICTICIOS)
+[ OK ] secret/g1-control-financiero/database ya existe (no se sobrescribe)
+[ OK ] secret/g1-control-financiero/app ya existe (no se sobrescribe)
+[ OK ] secret/g12-lexflow/database ya existe (no se sobrescribe)
+[ OK ] secret/g12-lexflow/app ya existe (no se sobrescribe)
+
+[ OK ] Configuracion terminada.
+Siguiente: ./scripts/approle-credentials.sh g1   (y g12)  y  ./tests/test-access.sh
+### [4/6] tests/test-access.sh
+== Infraestructura ==
+  [ OK ] KV v2 montado en secret/
+  [ OK ] AppRole habilitado
+  [ OK ] auditoria activa (to-file/)
+  [ OK ] politica g1-control-financiero existe
+  [ OK ] politica g12-lexflow existe
+  [ OK ] politica admin-secretos existe
+  [ OK ] demo cargada (secret/g1-control-financiero/database)
+  [ OK ] demo cargada (secret/g12-lexflow/database)
+== Sistema g1-control-financiero (puerto 3001) ==
+  [ OK ] login AppRole entrega token
+  [ OK ] token tiene la politica g1-control-financiero
+  [ OK ] token NO tiene la politica del otro sistema (g12-lexflow)
+  [ OK ] token NO tiene admin-secretos
+  [ OK ] token NO tiene root
+  [ OK ] TTL del token <= 3600 s (actual: 3599)
+  [ OK ] lee su secreto database (HTTP 200)
+  [ OK ] lee su secreto app (HTTP 200)
+  [ OK ] lista sus secretos (HTTP 200)
+  [ OK ] NO lee secretos de g12-lexflow (HTTP 403)
+  [ OK ] NO lista secretos de g12-lexflow (HTTP 403)
+  [ OK ] NO lee metadatos de g12-lexflow (HTTP 403)
+  [ OK ] NO lee otros prefijos (secret/otro/x) (HTTP 403)
+  [ OK ] NO escribe en su propio prefijo (HTTP 403)
+  [ OK ] NO modifica su secreto existente (HTTP 403)
+  [ OK ] NO borra su secreto (HTTP 403)
+  [ OK ] NO destruye versiones (HTTP 403)
+  [ OK ] NO lee politicas (sys/policies/acl) (HTTP 403)
+  [ OK ] NO lee montajes (sys/mounts) (HTTP 403)
+  [ OK ] NO lee auditoria (sys/audit) (HTTP 403)
+  [ OK ] NO lee roles AppRole (HTTP 403)
+  [ OK ] NO genera secret_id (HTTP 403)
+  [ OK ] NO accede a Raft (snapshot) (HTTP 403)
+  [ OK ] NO puede sellar la boveda (HTTP 403)
+  [ OK ] puede consultar su propio token (HTTP 200)
+  [ OK ] puede renovar su propio token (HTTP 200)
+  [ OK ] sin token: lectura rechazada (HTTP 403)
+  [ OK ] token invalido: lectura rechazada (HTTP 403)
+  [ OK ] login con secret_id incorrecto rechazado (HTTP 400)
+  [ OK ] revoke-self funciona (HTTP 204)
+  [ OK ] token revocado ya no lee (HTTP 403)
+== Sistema g12-lexflow (puerto 3012) ==
+  [ OK ] login AppRole entrega token
+  [ OK ] token tiene la politica g12-lexflow
+  [ OK ] token NO tiene la politica del otro sistema (g1-control-financiero)
+  [ OK ] token NO tiene admin-secretos
+  [ OK ] token NO tiene root
+  [ OK ] TTL del token <= 3600 s (actual: 3599)
+  [ OK ] lee su secreto database (HTTP 200)
+  [ OK ] lee su secreto app (HTTP 200)
+  [ OK ] lista sus secretos (HTTP 200)
+  [ OK ] NO lee secretos de g1-control-financiero (HTTP 403)
+  [ OK ] NO lista secretos de g1-control-financiero (HTTP 403)
+  [ OK ] NO lee metadatos de g1-control-financiero (HTTP 403)
+  [ OK ] NO lee otros prefijos (secret/otro/x) (HTTP 403)
+  [ OK ] NO escribe en su propio prefijo (HTTP 403)
+  [ OK ] NO modifica su secreto existente (HTTP 403)
+  [ OK ] NO borra su secreto (HTTP 403)
+  [ OK ] NO destruye versiones (HTTP 403)
+  [ OK ] NO lee politicas (sys/policies/acl) (HTTP 403)
+  [ OK ] NO lee montajes (sys/mounts) (HTTP 403)
+  [ OK ] NO lee auditoria (sys/audit) (HTTP 403)
+  [ OK ] NO lee roles AppRole (HTTP 403)
+  [ OK ] NO genera secret_id (HTTP 403)
+  [ OK ] NO accede a Raft (snapshot) (HTTP 403)
+  [ OK ] NO puede sellar la boveda (HTTP 403)
+  [ OK ] puede consultar su propio token (HTTP 200)
+  [ OK ] puede renovar su propio token (HTTP 200)
+  [ OK ] sin token: lectura rechazada (HTTP 403)
+  [ OK ] token invalido: lectura rechazada (HTTP 403)
+  [ OK ] login con secret_id incorrecto rechazado (HTTP 400)
+  [ OK ] revoke-self funciona (HTTP 204)
+  [ OK ] token revocado ya no lee (HTTP 403)
+== Aislamiento entre sistemas ==
+  [ OK ] role_id de G1 + secret_id de G12 rechazado (HTTP 400)
+  [ OK ] role_id de G12 + secret_id de G1 rechazado (HTTP 400)
+== Politica admin-secretos ==
+  [ OK ] admin escribe un secreto (HTTP 200)
+  [ OK ] admin lee ese secreto (HTTP 200)
+  [ OK ] admin lee secretos de G1 (HTTP 200)
+  [ OK ] admin NO purga el secreto de prueba (HTTP 403)
+  [ OK ] admin admite borrado reversible (HTTP 204)
+  [ OK ] admin NO destruye versiones (HTTP 403)
+  [ OK ] admin NO modifica el rol g1-control-financiero (HTTP 403)
+  [ OK ] admin consulta role_id g1-control-financiero (HTTP 200)
+  [ OK ] admin NO modifica el rol g12-lexflow (HTTP 403)
+  [ OK ] admin consulta role_id g12-lexflow (HTTP 200)
+  [ OK ] admin NO puede sellar la boveda (HTTP 403)
+  [ OK ] admin NO accede a sys/raw (HTTP 403)
+  [ OK ] admin NO modifica politicas (HTTP 403)
+  [ OK ] admin NO deshabilita la auditoria (HTTP 403)
+  [ OK ] admin NO crea tokens root (HTTP 403)
+  [ OK ] revoca token administrativo (HTTP 204)
+Resultado: 88 correctas, 0 con fallo
+### [5/6] Credenciales y clientes
+[ OK ] Credenciales de g1-control-financiero (puerto 3001) guardadas en /tmp/p4-test.7l1ZbEMn/creds/g1-control-financiero.env (modo 600)
+[ OK ] Snapshot guardado en /tmp/p4-test.7l1ZbEMn/backup/openbao-20261213-122129.snap
+Lectura KV correcta
+Secreto 'database' leido correctamente. Campos: ['DEMO', 'db_host', 'db_name', 'db_password', 'db_port', 'db_user']
+Secreto 'app' leido correctamente. Campos: [ 'DEMO', 'api_key_externa', 'app_port', 'jwt_secret' ]
+[ OK ] Credenciales de g12-lexflow (puerto 3012) guardadas en /tmp/p4-test.7l1ZbEMn/creds/g12-lexflow.env (modo 600)
+Lectura KV correcta
+Secreto 'database' leido correctamente. Campos: ['DEMO', 'db_host', 'db_name', 'db_password', 'db_port', 'db_user']
+Secreto 'app' leido correctamente. Campos: [ 'DEMO', 'api_key_externa', 'app_port', 'jwt_secret' ]
+### [6/6] Persistencia Raft tras reinicio
+OK: tras reiniciar queda SELLADA
+OK: los secretos persisten (G12 app_port=3012)
+OK: la interfaz web responde en /ui/
+OK: snapshot Raft generado
+OK: el registro de auditoria contiene eventos
+(sandbox eliminado)
+SANDBOX COMPLETADO CON EXITO
