@@ -19,16 +19,28 @@ echo "== Scripts =="
 for f in scripts/*.sh scripts/lib/*.sh tests/*.sh examples/curl/*.sh; do
   t "sintaxis bash: $f" bash -n "$f"
 done
-t "python: sintaxis de openbao_client.py" python3 -c "import ast,sys; ast.parse(open('examples/python/openbao_client.py').read())"
+python_cmd=python3
+command -v python3 >/dev/null || python_cmd=python
+t "python: sintaxis de openbao_client.py" "$python_cmd" -c "import ast,sys; ast.parse(open('examples/python/openbao_client.py').read())"
 if command -v shellcheck >/dev/null; then
-  t "shellcheck" shellcheck -x scripts/*.sh scripts/lib/*.sh tests/*.sh examples/curl/*.sh
+  t "shellcheck" shellcheck -x -P SCRIPTDIR scripts/*.sh scripts/lib/*.sh tests/*.sh examples/curl/*.sh
 else
   echo "  [OMITIDO] shellcheck no esta instalado"
 fi
-for f in scripts/*.sh tests/*.sh examples/curl/*.sh; do
-  t "ejecutable: $f" test -x "$f"
-done
-t "ningun archivo del repo tiene modo 777/666" bash -c '! find . -path ./.git -prune -o -type f -perm /022 -print | grep -q .'
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    echo "[OMITIDO] permisos POSIX pendientes en Ubuntu. Se comprueba el indice Git."
+    for f in scripts/*.sh tests/*.sh examples/curl/*.sh; do
+      t "modo Git 100755: $f" bash -c 'git ls-files -s -- "$1" | grep "^100755 " >/dev/null' _ "$f"
+    done ;;
+  *)
+    for f in scripts/*.sh tests/*.sh examples/curl/*.sh; do
+      t "ejecutable: $f" test -x "$f"
+    done
+    unsafe="$(find . -path ./.git -prune -o \( -type f -o -type d \) -perm /022 -printf '%m %p\n')" || exit 1
+    t "sin escritura para grupo u otros en archivos y directorios" test -z "$unsafe"
+    if [[ -n $unsafe ]]; then printf '%s\n' "$unsafe"; fi ;;
+esac
 t "ningun script usa chmod 777/666" bash -c "! grep -rEn --exclude=static-checks.sh 'chmod[[:space:]]+(-R[[:space:]]+)?(0?777|0?666|a\+rwx|o\+w)' scripts tests examples"
 t "ningun script usa 'curl -k' / --insecure" bash -c "! grep -rEn 'curl[^|]*(-k[[:space:]]|--insecure)' scripts examples"
 t "sin modo dev (bao server -dev)" bash -c "! grep -rEn 'server[[:space:]]+-dev' scripts config examples"
@@ -56,11 +68,21 @@ t "sin claves privadas PEM en el repo" bash -c "! grep -rIl 'BEGIN [A-Z ]*PRIVAT
 t "sin salidas de init (Unseal Key N: / Initial Root Token:) con valores" bash -c "! grep -rIEn '(Unseal Key [0-9]+|Initial Root Token):[[:space:]]+[A-Za-z0-9+/=._-]{20,}' --exclude-dir=.git --exclude=static-checks.sh ."
 t "secretos de demo marcados como FICTICIOS" bash -c 'for f in examples/demo-secrets/*.json; do grep -q FICTICIO "$f" || exit 1; done'
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  t "git ignora .env" bash -c "touch .env.__probe && git check-ignore -q .env.__probe; r=\$?; rm -f .env.__probe; exit \$r"
+  for name in .env .env.__probe g1-control-financiero.env g12-lexflow.env app.env.local app.token ca.key.old tls.p12 backup.snap.gz; do
+    t "git ignora $name" git check-ignore -q --no-index "$name"
+  done
+  t "git permite .env.example" bash -c '! git check-ignore -q --no-index .env.example'
+  t "sin archivos rastreados ignorados" bash -c 'test -z "$(git ls-files -ci --exclude-standard)"'
   t "git: no hay archivos sensibles versionados" bash -c "! git ls-files | grep -Eq '(^|/)\.env$|\.(key|pem|snap|token)$'"
 fi
 
 echo "== Configuracion =="
+for addr in '' http://127.0.0.1:8200 https://127.0.0.1:8200 https://example.invalid:18200; do
+  t "sandbox rechaza destino ${addr:-vacio}" bash -c 'BAO_TEST_ISOLATED=1 BAO_ADDR="$1" bash -c "source scripts/lib/common.sh"; test "$?" -eq 1' _ "$addr"
+done
+for addr in http://127.0.0.1:18200 https://127.0.0.1:18200; do
+  t "sandbox acepta $addr" env BAO_TEST_ISOLATED=1 BAO_ADDR="$addr" bash -c 'source scripts/lib/common.sh'
+done
 for p in wsl server; do
   c="config/openbao.$p.hcl"
   t "$c: almacenamiento raft" grep -q 'storage "raft"' "$c"
@@ -76,6 +98,8 @@ t "perfil server: HTTPS (tls_cert_file / tls_key_file) y sin tls_disable" bash -
 t "drop-in systemd no redefine ExecStart" bash -c "! grep -q '^ExecStart' config/systemd/10-local.conf"
 
 echo "== Politicas =="
+t "admin sin purga ni control global de roles" bash -c '! grep -E "secret/destroy/|auth/approle/role/\\*" policies/admin-secretos.hcl'
+t "purga separada" grep -q 'path "secret/destroy/' policies/purga-kv.hcl
 for pair in "g1-control-financiero:g12-lexflow" "g12-lexflow:g1-control-financiero"; do
   a="${pair%%:*}"; o="${pair##*:}"; f="policies/$a.hcl"
   t "$f: solo menciona rutas propias" bash -c "! grep -E '^[^#]*path' '$f' | grep -v '$a' | grep -q ."

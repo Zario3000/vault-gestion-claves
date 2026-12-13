@@ -8,23 +8,42 @@
 #   - inicializa con 1 clave (solo para la prueba), ejecuta setup-vault.sh,
 #     tests/test-access.sh y comprueba que los datos sobreviven a un reinicio
 #
-# Requisito: el binario 'bao' en PATH (o BAO_BIN=/ruta/a/bao).
+# Requisitos: bao, ss, Node >= 18, Python 3, curl y openssl.
 # Uso: ./tests/sandbox-test.sh [--tls]
 set -Eeuo pipefail
+umask 077
+for key in "${!BAO_@}" "${!VAULT_@}"; do
+  [[ $key == BAO_BIN ]] || unset "$key"
+done
+unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy NODE_OPTIONS NODE_EXTRA_CA_CERTS
+unset CURL_HOME XDG_CONFIG_HOME SSL_CERT_FILE SSL_CERT_DIR CURL_CA_BUNDLE BASH_ENV
+export BAO_TEST_ISOLATED=1
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROFILE=wsl; [[ ${1:-} == "--tls" ]] && PROFILE=server
 BAO="${BAO_BIN:-$(command -v bao || true)}"
 [[ -x $BAO ]] || { echo "No se encuentra 'bao'. Instale OpenBao o defina BAO_BIN." >&2; exit 1; }
 
-T="$(umask 077; mktemp -d)"
+BAO="$(realpath -e "$BAO")"
+T="$(mktemp -d /tmp/p4-test.XXXXXXXX)"
+export HOME="$T"
 PORT=18200; CPORT=18201
 SERVER_PID=""
 cleanup() {
-  [[ -n $SERVER_PID ]] && kill "$SERVER_PID" 2>/dev/null && wait "$SERVER_PID" 2>/dev/null || true
-  rm -rf "$T"
+  if [[ -n $SERVER_PID ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
+    kill "$SERVER_PID" || exit 1
+    wait "$SERVER_PID" || true
+  fi
+  rm -rf -- "${T:?}" || exit 1
   echo "(sandbox eliminado)"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+for cmd in ss python3 node curl openssl; do
+  command -v "$cmd" >/dev/null || { echo "Falta $cmd"; exit 1; }
+done
+listeners="$(ss -H -ltn 'sport = :18200 or sport = :18201')"
+[[ -z $listeners ]] || { echo "Puertos ocupados"; exit 1; }
 
 mkdir -p "$T/data" "$T/tls" "$T/bin" "$T/audit"
 ln -s "$BAO" "$T/bin/bao"
@@ -38,7 +57,38 @@ sed -e "s#/opt/openbao/data#$T/data#g" \
     -e "s#127.0.0.1:8201#127.0.0.1:$CPORT#g" \
     "$ROOT/config/openbao.$PROFILE.hcl" > "$T/openbao.hcl"
 
+# No iniciar si la plantilla deja rutas persistentes o direcciones reales.
+python3 - "$T" "$ROOT/examples/demo-secrets" "$PROFILE" <<'PY'
+import json, pathlib, re, sys
+temp = pathlib.Path(sys.argv[1])
+for group in ("g1", "g12"):
+    for kind in ("database", "app"):
+        fixture = pathlib.Path(sys.argv[2]) / f"{group}-{kind}.json"
+        data = json.loads(fixture.read_text())
+        fields = ("db_password",) if kind == "database" else ("jwt_secret", "api_key_externa")
+        if fixture.is_symlink() or not data["DEMO"].startswith("DATOS FICTICIOS") or not all(
+                data[field].startswith(f"FICTICIO-{group}-") for field in fields):
+            sys.exit("Datos de prueba no validos")
+config = (temp / "openbao.hcl").read_text()
+protocol = "https" if sys.argv[3] == "server" else "http"
+expected = {
+    "path": str(temp / "data"),
+    "file_path": str(temp / "audit/audit.log"),
+    "address": "127.0.0.1:18200",
+    "cluster_address": "127.0.0.1:18201",
+    "api_addr": f"{protocol}://127.0.0.1:18200",
+    "cluster_addr": f"{protocol}://127.0.0.1:18201",
+}
+if protocol == "https":
+    expected.update(tls_cert_file=str(temp / "tls/server.crt"),
+                    tls_key_file=str(temp / "tls/server.key"))
+entries = re.findall(r'^\s*(path|file_path|tls_cert_file|tls_key_file|address|cluster_address|api_addr|cluster_addr)\s*=\s*"([^"]+)"', config, re.M)
+if len(entries) != len(expected) or dict(entries) != expected:
+    sys.exit("Configuracion fuera del sandbox")
+PY
+
 if [[ $PROFILE == server ]]; then
+  export NODE_EXTRA_CA_CERTS="$T/tls/server.crt"
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -sha256 -days 1 \
     -keyout "$T/tls/server.key" -out "$T/tls/server.crt" -subj "/CN=localhost" \
     -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" 2>/dev/null
@@ -48,64 +98,109 @@ else
 fi
 export BAO_CREDS_DIR="$T/creds"
 
+check_test_server() {
+  ss -H -ltnp "sport = :$PORT" | grep -F "pid=$SERVER_PID," >/dev/null
+}
+
+unseal_test() {
+  printf '{"key":"%s"}' "$UNSEAL_KEY" |
+    curl -q -fsS ${BAO_CACERT:+--cacert "$BAO_CACERT"} --data-binary @- "$BAO_ADDR/v1/sys/unseal" >/dev/null
+  [[ $(vault_state) == unsealed ]]
+}
+
+# shellcheck source=../scripts/lib/common.sh
+source "$ROOT/scripts/lib/common.sh"
+readonly BAO_ADDR
 start_server() {
-  "$BAO" server -config="$T/openbao.hcl" >"$T/server.log" 2>&1 &
+  env -u BAO_TOKEN "$BAO" server -config="$T/openbao.hcl" >"$T/server.log" 2>&1 &
   SERVER_PID=$!
   for _ in $(seq 1 30); do
-    curl -s ${BAO_CACERT:+--cacert "$BAO_CACERT"} "$BAO_ADDR/v1/sys/seal-status" >/dev/null 2>&1 && return 0
-    kill -0 "$SERVER_PID" 2>/dev/null || { echo "El servidor no arranco:"; cat "$T/server.log"; exit 1; }
+    if check_test_server && curl -q -fs ${BAO_CACERT:+--cacert "$BAO_CACERT"} "$BAO_ADDR/v1/sys/seal-status" >/dev/null 2>&1; then return 0; fi
+    kill -0 "$SERVER_PID" 2>/dev/null || { echo "El servidor no arranco:";  exit 1; }
     sleep 1
   done
-  echo "Tiempo agotado esperando al servidor"; cat "$T/server.log"; exit 1
+  echo "Tiempo agotado esperando al servidor";  exit 1
 }
 
 echo "### [1/6] Arranque con config/openbao.$PROFILE.hcl ($BAO_ADDR)"
 "$BAO" version
 start_server
-if grep -E '\[(WARN|ERROR)\]' "$T/server.log"; then echo "FALLA: el servidor emitio avisos/errores al arrancar con la config del repo"; exit 1; fi
+if grep -Eq '\[(WARN|ERROR)\]' "$T/server.log"; then echo "FALLA: el servidor emitio avisos/errores al arrancar con la config del repo"; exit 1; fi
 echo "OK: arranque sin avisos ni errores (la config del repo es valida para esta version)"
-state="$(source "$ROOT/scripts/lib/common.sh"; vault_state)"
+state="$(vault_state)"
 [[ $state == uninitialized ]] && echo "OK: arranca SIN inicializar (no hay auto-inicializacion)" || { echo "FALLA: estado $state"; exit 1; }
 
 echo "### [2/6] Inicializacion (1 clave, solo para la prueba)"
 out="$("$BAO" operator init -key-shares=1 -key-threshold=1)"
 UNSEAL_KEY="$(awk '/Unseal Key 1:/{print $NF}' <<<"$out")"
 export BAO_TOKEN; BAO_TOKEN="$(awk '/Initial Root Token:/{print $NF}' <<<"$out")"
-"$BAO" operator unseal "$UNSEAL_KEY" >/dev/null
+[[ -n $UNSEAL_KEY && -n $BAO_TOKEN ]]
+unset out
+unseal_test
 echo "OK: boveda inicializada y desbloqueada"
 
 echo "### [3/6] setup-vault.sh --demo"
 "$ROOT/scripts/setup-vault.sh" --demo --yes
 
 echo "### [3b] setup-vault.sh de nuevo (idempotencia)"
-"$ROOT/scripts/setup-vault.sh" --demo --yes | grep -E 'ya existe|ya es|ya esta' >/dev/null && echo "OK: segunda ejecucion no sobrescribe"
+"$ROOT/scripts/setup-vault.sh" --demo --yes
+for group in g1-control-financiero g12-lexflow; do
+  for name in app database; do
+    [[ $(bao read -field=current_version "secret/metadata/$group/$name") == 1 ]]
+  done
+done
 
 echo "### [4/6] tests/test-access.sh"
-"$ROOT/tests/test-access.sh"
+# shellcheck source=test-access.sh
+source "$ROOT/tests/test-access.sh"
 
-echo "### [5/6] Credenciales AppRole y ejemplos de integracion"
-"$ROOT/scripts/approle-credentials.sh" g1
-"$ROOT/scripts/approle-credentials.sh" g12
-[[ "$(stat -c %a "$T/creds/g1-control-financiero.env")" == 600 ]] && echo "OK: credenciales con modo 600"
-[[ "$(stat -c %a "$T/creds")" == 700 ]] && echo "OK: directorio de credenciales con modo 700"
-resp="$("$ROOT/examples/curl/read-secret.sh" "$T/creds/g1-control-financiero.env" app)"
-grep -q '"app_port":"3001"' <<<"$resp" && echo "OK: ejemplo curl (G1) leyo app_port=3001 por la API HTTP"
-python3 "$ROOT/examples/python/openbao_client.py" "$T/creds/g12-lexflow.env" database
-if command -v node >/dev/null; then node "$ROOT/examples/node/openbao-client.js" "$T/creds/g12-lexflow.env" app; else echo "(node no instalado: ejemplo Node omitido)"; fi
+echo "### [5/6] Credenciales y clientes"
+ROOT_TOKEN="$BAO_TOKEN"
+for group in g1-control-financiero g12-lexflow; do
+  BAO_TOKEN="$(bao token create -policy=admin-secretos -ttl=5m -field=token)"
+  "$ROOT/scripts/approle-credentials.sh" "$group"
+  file="$T/creds/$group.env"
+  [[ $(bao kv get -mount=secret -field=app_port "$group/app") == "$(app_port "$group")" ]]
+  if [[ $group == g1-control-financiero ]]; then
+    BACKUP_DIR="$T/backup" "$ROOT/scripts/backup.sh"
+    snapshots=("$T/backup/"*.snap)
+    [[ -s ${snapshots[0]} && $(stat -c %a "${snapshots[0]}") == 600 ]]
+  fi
+  [[ $(stat -c %a "$T/creds") == 700 && $(stat -c %a "$file") == 600 ]]
+  env -u BAO_TOKEN "$ROOT/examples/curl/read-secret.sh" "$file" app
+  env -u BAO_TOKEN python3 "$ROOT/examples/python/openbao_client.py" "$file" database
+  env -u BAO_TOKEN node "$ROOT/examples/node/openbao-client.js" "$file" app
+  accessor="$(bao list -format=json "auth/approle/role/$group/secret-id" |
+    python3 -c 'import json,sys; a,=json.load(sys.stdin); print(a)')"
+  bao write "auth/approle/role/$group/secret-id-accessor/destroy" secret_id_accessor="$accessor" >/dev/null
+  rm -- "$file"
+  [[ $(code POST auth/token/revoke-self "$BAO_TOKEN") == 204 ]]
+  BAO_TOKEN="$ROOT_TOKEN"
+done
 
 echo "### [6/6] Persistencia Raft tras reinicio"
 kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null || true; SERVER_PID=""
 start_server
-state="$(source "$ROOT/scripts/lib/common.sh"; vault_state)"
+state="$(vault_state)"
 [[ $state == sealed ]] && echo "OK: tras reiniciar queda SELLADA" || { echo "FALLA: estado $state"; exit 1; }
-"$BAO" operator unseal "$UNSEAL_KEY" >/dev/null
-"$BAO" kv get -mount=secret -field=app_port g12-lexflow/app | grep -qx 3012 && echo "OK: los secretos persisten (G12 app_port=3012)"
-ui_html="$(curl -sL ${BAO_CACERT:+--cacert "$BAO_CACERT"} "$BAO_ADDR/ui/")"
+unseal_test
+"$BAO" kv get -mount=secret -field=app_port g12-lexflow/app | grep -x 3012 >/dev/null
+echo "OK: los secretos persisten (G12 app_port=3012)"
+ui_html="$(curl -q -fsS ${BAO_CACERT:+--cacert "$BAO_CACERT"} "$BAO_ADDR/ui/")"
 if grep -qi 'openbao' <<<"$ui_html"; then echo "OK: la interfaz web responde en /ui/"; else echo "FALLA: /ui/ no devolvio la interfaz"; exit 1; fi
-"$BAO" operator raft snapshot save "$T/test.snap" >/dev/null && [[ -s $T/test.snap ]] && echo "OK: snapshot Raft generado"
-[[ -s $T/audit/audit.log ]] && echo "OK: el registro de auditoria contiene eventos"
+"$BAO" operator raft snapshot save "$T/test.snap" >/dev/null
+[[ -s $T/test.snap ]]
+echo "OK: snapshot Raft generado"
+[[ -s $T/audit/audit.log ]]
+echo "OK: el registro de auditoria contiene eventos"
 # La auditoria NO debe contener secretos en claro (usan HMAC)
-if grep -q 'FICTICIO-g1-jwt-secret' "$T/audit/audit.log"; then echo "FALLA: valor secreto en claro en la auditoria"; exit 1; else echo "OK: ningun valor secreto aparece en claro en la auditoria"; fi
+python3 - "$T/audit/audit.log" <<'PY'
+import sys
+with open(sys.argv[1], encoding="utf8") as log:
+    if any("FICTICIO-g" in line for line in log):
+        sys.exit("FALLA: valor de demo visible en auditoria")
+PY
 
-echo
+cleanup
+trap - EXIT
 echo "SANDBOX COMPLETADO CON EXITO"

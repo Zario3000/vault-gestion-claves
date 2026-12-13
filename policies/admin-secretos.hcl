@@ -11,10 +11,10 @@
 
 # --- Secretos KV v2 -----------------------------------------------------
 path "secret/data/*" {
-  capabilities = ["create", "read", "update", "patch", "delete", "list"]
+  capabilities = ["create", "read", "update", "patch", "delete"]
 }
 path "secret/metadata/*" {
-  capabilities = ["create", "read", "update", "delete", "list"]
+  capabilities = ["read", "list"]
 }
 path "secret/delete/*" {
   capabilities = ["update"]
@@ -22,10 +22,6 @@ path "secret/delete/*" {
 path "secret/undelete/*" {
   capabilities = ["update"]
 }
-path "secret/destroy/*" {
-  capabilities = ["update"]
-}
-
 # --- Politicas (lectura) y roles AppRole de los sistemas ---------------
 path "sys/policies/acl" {
   capabilities = ["list"]
@@ -33,11 +29,24 @@ path "sys/policies/acl" {
 path "sys/policies/acl/*" {
   capabilities = ["read", "list"]
 }
-path "auth/approle/role" {
-  capabilities = ["list"]
+# Emision y retirada solo para los dos roles existentes.
+path "auth/approle/role/g1-control-financiero/role-id" {
+  capabilities = ["read"]
 }
-path "auth/approle/role/*" {
-  capabilities = ["create", "read", "update", "delete", "list"]
+path "auth/approle/role/g1-control-financiero/secret-id" {
+  capabilities = ["update", "list"]
+}
+path "auth/approle/role/g1-control-financiero/secret-id-accessor/destroy" {
+  capabilities = ["update"]
+}
+path "auth/approle/role/g12-lexflow/role-id" {
+  capabilities = ["read"]
+}
+path "auth/approle/role/g12-lexflow/secret-id" {
+  capabilities = ["update", "list"]
+}
+path "auth/approle/role/g12-lexflow/secret-id-accessor/destroy" {
+  capabilities = ["update"]
 }
 
 # --- Informacion de solo lectura ---------------------------------------

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Configura una boveda ya inicializada y desbloqueada:
 #   1. Motor de secretos KV v2 en secret/
-#   2. Politicas: g1-control-financiero, g12-lexflow, admin-secretos
+#   2. Politicas: g1-control-financiero, g12-lexflow, admin-secretos y purga-kv
 #   3. Autenticacion AppRole (un rol por sistema, con su politica)
 #   4. Verifica que la auditoria (definida en openbao.hcl) este activa
 #   5. (opcional, --demo) secretos de demostracion FICTICIOS
@@ -52,7 +52,7 @@ fi
 
 # ---- 2. Politicas ----
 info "Politicas"
-for p in g1-control-financiero g12-lexflow admin-secretos; do
+for p in g1-control-financiero g12-lexflow admin-secretos purga-kv; do
   bao policy write "$p" "$REPO_ROOT/policies/$p.hcl" >/dev/null
   ok "politica $p"
 done
@@ -81,7 +81,7 @@ if bao audit list 2>/dev/null | grep -q '^to-file/'; then
   ok "dispositivo de auditoria to-file/ activo (definido en openbao.hcl)"
 else
   warn "No hay dispositivo de auditoria activo. En OpenBao 2.7 se define en /etc/openbao/openbao.hcl (bloque audit)."
-  warn "Reinstale la configuracion con install.sh o revise config/openbao.*.hcl y reinicie el servicio."
+  die "Reinstale la configuracion con install.sh o revise config/openbao.*.hcl y reinicie el servicio."
 fi
 
 # ---- 5. Secretos de demostracion ----
@@ -91,7 +91,7 @@ if [[ $DEMO -eq 1 ]]; then
     if bao kv get -mount=secret "$1/$2" >/dev/null 2>&1; then
       ok "secret/$1/$2 ya existe (no se sobrescribe)"
     else
-      bao kv put -mount=secret "$1/$2" @"$REPO_ROOT/examples/demo-secrets/$3" >/dev/null
+      bao kv put -cas=0 -mount=secret "$1/$2" @"$REPO_ROOT/examples/demo-secrets/$3" >/dev/null
       ok "secret/$1/$2 creado"
     fi
   }

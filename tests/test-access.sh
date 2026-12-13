@@ -1,33 +1,24 @@
 #!/usr/bin/env bash
-# Pruebas de permisos y accesos contra una boveda en funcionamiento.
-#
-# Requisitos: boveda desbloqueada, ./scripts/setup-vault.sh --demo ejecutado.
-# Token: BAO_TOKEN o se pide por teclado (oculto). Se usa SOLO para obtener
-#   role_id/secret_id de prueba (en memoria) y, si es root, un token admin
-#   temporal de 5 min. Las pruebas no dejan datos: no escriben secretos, salvo
-#   un secreto temporal que se elimina al final.
-#
-# Uso: ./tests/test-access.sh
-set -uo pipefail
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=../scripts/lib/common.sh
-source "$SCRIPT_DIR/../scripts/lib/common.sh"
-
-need_cmd bao; need_cmd curl
-require_unsealed
-require_token
-
-TMP="$(umask 077; mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+# Ejecutado directamente, inicia un sandbox HTTPS sin usar la sesion.
+set -Eeuo pipefail
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  exec "$(dirname "${BASH_SOURCE[0]}")/sandbox-test.sh" --tls
+fi
+# Solo se carga desde el servidor temporal ya verificado.
+[[ ${BAO_TEST_ISOLATED:-} == 1 && $BAO_ADDR =~ ^https?://127\.0\.0\.1:18200$ ]] || exit 1
+check_test_server
+TMP="${T:?}"
 PASS=0; FAIL=0
 
 # api METHOD RUTA [TOKEN] [JSON] -> cuerpo + "\n" + codigo HTTP
 api() {
   local m="$1" p="$2" t="${3:-}" d="${4:-}" a
+  check_test_server || return 1
   a=(-sS --max-time 10 -X "$m" -w '\n%{http_code}')
   [[ -n ${BAO_CACERT:-} ]] && a+=(--cacert "$BAO_CACERT")
   if [[ -n $t ]]; then printf 'X-Vault-Token: %s\n' "$t" > "$TMP/h"; a+=(-H "@$TMP/h"); fi
-  [[ -n $d ]] && a+=(-d "$d")
-  curl "${a[@]}" "$BAO_ADDR/v1/$p" 2>/dev/null || printf '\n000'
+  [[ -n $d ]] && a+=(--data-binary @-)
+  printf '%s' "$d" | curl -q "${a[@]}" "$BAO_ADDR/v1/$p" 2>/dev/null || printf '\n000'
 }
 code() { api "$@" | tail -n1; }
 body() { api "$@" | sed '$d'; }
@@ -59,7 +50,7 @@ test_app() {
   local app="$1" other="$2" rid sid login tok
   echo "== Sistema $app (puerto $(app_port "$app")) =="
   rid="$(bao read -field=role_id "auth/approle/role/$app/role-id")"
-  sid="$(bao write -f -field=secret_id "auth/approle/role/$app/secret-id")"
+  sid="$(bao write -field=secret_id "auth/approle/role/$app/secret-id" num_uses=1 ttl=5m)"
   login="$(body POST auth/approle/login "" "{\"role_id\":\"$rid\",\"secret_id\":\"$sid\"}")"
   tok="$(sed -n 's/.*"client_token":"\([^"]*\)".*/\1/p' <<<"$login")"
   expect_true "login AppRole entrega token" test -n "$tok"
@@ -109,27 +100,36 @@ test_app g12-lexflow g1-control-financiero
 # Cruce de credenciales: el role_id de G1 con un secret_id de G12 no debe funcionar
 echo "== Aislamiento entre sistemas =="
 rid1="$(bao read -field=role_id auth/approle/role/g1-control-financiero/role-id)"
-sid12="$(bao write -f -field=secret_id auth/approle/role/g12-lexflow/secret-id)"
+sid12="$(bao write -field=secret_id auth/approle/role/g12-lexflow/secret-id num_uses=1 ttl=5m)"
 expect "role_id de G1 + secret_id de G12 rechazado" 400 "$(code POST auth/approle/login "" "{\"role_id\":\"$rid1\",\"secret_id\":\"$sid12\"}")"
 
+printf '%s' "$sid12" | bao write auth/approle/role/g12-lexflow/secret-id/destroy secret_id=- >/dev/null
+rid12="$(bao read -field=role_id auth/approle/role/g12-lexflow/role-id)"
+sid1="$(bao write -field=secret_id auth/approle/role/g1-control-financiero/secret-id num_uses=1 ttl=5m)"
+expect "role_id de G12 + secret_id de G1 rechazado" 400 "$(code POST auth/approle/login "" "{\"role_id\":\"$rid12\",\"secret_id\":\"$sid1\"}")"
+printf '%s' "$sid1" | bao write auth/approle/role/g1-control-financiero/secret-id/destroy secret_id=- >/dev/null
 echo "== Politica admin-secretos =="
 adm="$(bao token create -policy=admin-secretos -ttl=5m -field=token 2>/dev/null || true)"
 if [[ -z $adm ]]; then
-  echo "  [OMITIDO] el token usado no puede crear tokens (se necesita root para esta seccion)"
+  die "No se pudo crear el token de prueba"
 else
   expect "admin escribe un secreto"                  200 "$(code POST secret/data/_prueba-admin/probe "$adm" '{"data":{"k":"v"}}')"
   expect "admin lee ese secreto"                     200 "$(code GET secret/data/_prueba-admin/probe "$adm")"
   expect "admin lee secretos de G1"                  200 "$(code GET secret/data/g1-control-financiero/database "$adm")"
-  expect "admin elimina el secreto de prueba"        204 "$(code DELETE secret/metadata/_prueba-admin/probe "$adm")"
+  expect "admin NO purga el secreto de prueba"     403 "$(code DELETE secret/metadata/_prueba-admin/probe "$adm")"
+  expect "admin admite borrado reversible" 204 "$(code DELETE secret/data/_prueba-admin/probe "$adm")"
+  expect "admin NO destruye versiones" 403 "$(code POST secret/destroy/_prueba-admin/probe "$adm" '{"versions":[1]}')"
+  for group in g1-control-financiero g12-lexflow; do
+    expect "admin NO modifica el rol $group" 403 "$(code POST "auth/approle/role/$group" "$adm" '{}')"
+    expect "admin consulta role_id $group" 200 "$(code GET "auth/approle/role/$group/role-id" "$adm")"
+  done
   expect "admin NO puede sellar la boveda"           403 "$(code PUT sys/seal "$adm")"
   expect "admin NO accede a sys/raw"                 403 "$(code GET sys/raw/core/keyring "$adm")"
   expect "admin NO modifica politicas"               403 "$(code PUT sys/policies/acl/g1-control-financiero "$adm" '{"policy":"path \"*\" {capabilities=[\"sudo\"]}"}')"
   expect "admin NO deshabilita la auditoria"         403 "$(code DELETE sys/audit/to-file "$adm")"
   expect "admin NO crea tokens root"                 403 "$(code POST auth/token/create "$adm" '{"policies":["root"]}')"
+  expect "revoca token administrativo" 204 "$(code POST auth/token/revoke-self "$adm")"
 fi
-# Limpia el secreto temporal si hubiera quedado (solo si el token tiene permiso)
-bao kv metadata delete -mount=secret _prueba-admin/probe >/dev/null 2>&1 || true
 
-echo
 echo "Resultado: $PASS correctas, $FAIL con fallo"
 [[ $FAIL -eq 0 ]]

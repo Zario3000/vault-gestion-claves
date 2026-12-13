@@ -36,8 +36,12 @@ load_env() {
   done < "$file"
   return 0
 }
-load_env
-export BAO_ADDR="${BAO_ADDR:-http://127.0.0.1:8200}"
+if [[ ${BAO_TEST_ISOLATED:-0} == 1 ]]; then
+  [[ ${BAO_ADDR:-} =~ ^https?://127\.0\.0\.1:18200$ ]] || die "Destino fuera del sandbox"
+else
+  load_env
+  export BAO_ADDR="${BAO_ADDR:-http://127.0.0.1:8200}"
+fi
 
 # ---------- Sistemas contemplados ----------
 # alias -> nombre completo (coincide con politica, rol AppRole y prefijo KV)
@@ -111,4 +115,17 @@ require_unsealed() {
     sealed)        die "La boveda esta sellada. Ejecute ./scripts/unseal.sh" ;;
     *)             die "Estado desconocido de la boveda ($s)." ;;
   esac
+}
+
+# Resolver tambien padres inexistentes antes de crear archivos sensibles.
+private_directory() {
+  local dest root
+  dest="$(realpath -m -- "$1")" || return 1
+  root="$(realpath -e -- "$REPO_ROOT")" || return 1
+  case "$dest" in
+    /|"$HOME"|"$root"|"$root"/*) die "Directorio privado no permitido" ;;
+  esac
+  mkdir -p -- "$dest" || return 1
+  [[ -O $dest && $(stat -c %a "$dest") == 700 ]] || die "Se requiere un directorio propio con modo 0700: $dest"
+  printf '%s\n' "$dest"
 }

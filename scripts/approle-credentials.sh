@@ -29,17 +29,17 @@ require_unsealed
 require_token
 
 dir="${BAO_CREDS_DIR:-$HOME/.config/vault-gestion-claves}"
+umask 077
+dir="$(private_directory "$dir")"
 out="$dir/$app.env"
-case "$(cd "$(dirname "$dir")" 2>/dev/null && pwd -P)/$(basename "$dir")" in
-  "$REPO_ROOT"|"$REPO_ROOT"/*) die "El destino ($dir) esta dentro del repositorio. Use un directorio externo." ;;
-esac
+[[ ! -L $out && ! -d $out ]] || die "Destino no valido"
 [[ ! -e $out || $FORCE -eq 1 ]] || die "$out ya existe. Use --force para generar un secret_id nuevo y reemplazarlo."
 
+tmp="$(mktemp "$dir/.credentials.XXXXXX")"
+trap 'rm -f -- "$tmp"' EXIT
 role_id="$(bao read -field=role_id "auth/approle/role/$app/role-id")"
 secret_id="$(bao write -f -field=secret_id "auth/approle/role/$app/secret-id")"
 
-umask 077
-mkdir -p "$dir"; chmod 700 "$dir"
 {
   echo "# Credenciales AppRole de $app. CONFIDENCIAL. No subir a Git."
   echo "BAO_ADDR=$BAO_ADDR"
@@ -47,6 +47,6 @@ mkdir -p "$dir"; chmod 700 "$dir"
   echo "BAO_ROLE_ID=$role_id"
   echo "BAO_SECRET_ID=$secret_id"
   echo "BAO_SECRET_PREFIX=secret/data/$app"
-} > "$out"
-chmod 600 "$out"
+} > "$tmp"
+if (( FORCE )); then mv -T -- "$tmp" "$out"; else ln -T -- "$tmp" "$out"; fi
 ok "Credenciales de $app (puerto $(app_port "$app")) guardadas en $out (modo 600)"

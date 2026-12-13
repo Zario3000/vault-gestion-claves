@@ -10,7 +10,7 @@ export BAO_ADDR=http://127.0.0.1:8200
 Los comandos necesitan además un token. Use un token de administración, no el root:
 
 ```bash
-export BAO_TOKEN=<root token>                        # solo para esta línea
+read -rs BAO_TOKEN; export BAO_TOKEN                 # entrada oculta en sesión privada
 bao token create -policy=admin-secretos -ttl=8h      # copie el "token" que muestra
 unset BAO_TOKEN; read -rs BAO_TOKEN; export BAO_TOKEN   # pegue el token admin (entrada oculta)
 ```
@@ -24,7 +24,7 @@ bao kv patch -mount=secret g1-control-financiero/database db_password=- <<<"$PGP
 
 # Crear un secreto nuevo con varios campos (los no sensibles pueden ir en línea)
 bao kv put -mount=secret g12-lexflow/api db_host=10.0.0.5 usuario=lexflow_app
-bao kv get -mount=secret g12-lexflow/database          # ver (muestra valores)
+bao kv get -mount=secret g12-lexflow/database >/dev/null  # comprobar lectura
 bao kv list -mount=secret g12-lexflow                  # listar nombres
 bao kv metadata get -mount=secret g12-lexflow/database # versiones
 ```
@@ -61,3 +61,33 @@ Cada línea es JSON. Los valores de secretos y tokens aparecen con HMAC, no en c
 ```bash
 bao operator raft list-peers
 ```
+
+## Validación de la etapa 1
+
+Trabaje en una copia de la rama con los cambios locales, sobre el sistema de archivos nativo de Ubuntu y sin sudo. Se necesitan bao, ss, curl, openssl, Python 3 y Node 18 o superior. Instale ShellCheck para incluir el análisis adicional. No hace falta reiniciar el servicio ni ejecutar setup contra la bóveda instalada.
+
+```bash
+(
+  set -euo pipefail
+  [[ $(git branch --show-current) == jhon10-a ]]
+  umask 077
+  for cmd in bao ss curl openssl python3 node shellcheck; do command -v "$cmd"; done
+  bao version
+  node --version
+  out="$(mktemp -d "$HOME/p4-etapa1.XXXXXXXX")"
+  echo "Evidencias nuevas en $out"
+  git status --short --branch > "$out/estado.txt"
+  git rev-parse HEAD >> "$out/estado.txt"
+  ./tests/static-checks.sh 2>&1 | tee "$out/estaticas.txt"
+  ./tests/test-access.sh 2>&1 | tee "$out/funcionales-https.txt"
+  ./tests/sandbox-test.sh 2>&1 | tee "$out/funcionales-http-local.txt"
+)
+```
+
+En Windows se valida el bit ejecutable del índice Git. En Ubuntu la suite muestra las rutas con escritura de grupo o terceros, incluida la raíz. Para una copia privada, quite esa escritura únicamente en las rutas revisadas con `chmod go-w -- RUTA`. Los scripts de entrada deben ser ejecutables. Los directorios de credenciales y copias deben pertenecer al operador y tener modo 0700. Los archivos se crean con 0600. Si una ejecución sufre un corte eléctrico o SIGKILL, compruebe si quedaron procesos o directorios privados de esa ejecución en /tmp antes de repetirla.
+
+El sandbox debe terminar con éxito después de eliminar su directorio. Un resumen parcial de permisos no acredita el resto de las pruebas. Los totales varían con la plataforma y las herramientas instaladas. Conserve los registros históricos sin reemplazarlos.
+
+### Alcance administrativo
+
+La política admin-secretos conserva lectura, escritura y borrado recuperable de KV, consultas operativas, snapshots y emisión, listado y retirada por accessor para los dos roles previstos. La configuración de roles queda reservada al aprovisionamiento. La política separada purga-kv permite destruir versiones y eliminar metadatos de forma irreversible. El setup la registra sin asignarla a ninguna aplicación ni al administrador diario. Manténgala reservada para intervenciones excepcionales autorizadas. Las políticas de la VM persistente solo cambiarán cuando se publiquen allí tras la revisión.

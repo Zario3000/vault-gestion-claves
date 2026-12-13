@@ -18,12 +18,14 @@ require_unsealed
 require_token
 
 dir="${BACKUP_DIR:-$HOME/vault-backups}"
-case "$(cd "$(dirname "$dir")" 2>/dev/null && pwd -P)/$(basename "$dir")" in
-  "$REPO_ROOT"|"$REPO_ROOT"/*) die "El destino ($dir) esta dentro del repositorio." ;;
-esac
 umask 077
-mkdir -p "$dir"; chmod 700 "$dir"
+dir="$(private_directory "$dir")"
 file="$dir/openbao-$(date +%Y%m%d-%H%M%S).snap"
-bao operator raft snapshot save "$file"
-chmod 600 "$file"
+work="$(mktemp -d "$dir/.snapshot.XXXXXX")"
+tmp="$work/backup.snap"
+trap 'rm -f -- "$tmp"; rmdir -- "$work"' EXIT
+bao operator raft snapshot save "$tmp"
+[[ -s $tmp ]] || die "Snapshot vacio"
+chmod 600 "$tmp"
+ln -T -- "$tmp" "$file"
 ok "Snapshot guardado en $file"

@@ -20,7 +20,7 @@ OpenBao escucha en el puerto **8200** (API y UI). Cada sistema solo puede **leer
 ```
 scripts/      install, start, status, init-vault, unseal, setup-vault, approle-credentials, backup, uninstall
 config/       openbao.wsl.hcl (HTTP en loopback) · openbao.server.hcl (HTTPS) · systemd/10-local.conf
-policies/     g1-control-financiero.hcl · g12-lexflow.hcl · admin-secretos.hcl
+policies/     g1-control-financiero.hcl · g12-lexflow.hcl · admin-secretos.hcl · purga-kv.hcl
 examples/     demo-secrets/ (JSON ficticios) · curl/ · python/ · node/
 tests/        static-checks.sh · test-access.sh · sandbox-test.sh
 docs/         arquitectura · seguridad · wsl2-vs-server · integracion-sistemas · operaciones · postgresql-opcional
@@ -146,13 +146,15 @@ Flujo: `POST /v1/auth/approle/login` → `client_token` (1 h) → `GET /v1/secre
 
 ```bash
 ./tests/static-checks.sh        # sin OpenBao: sintaxis, permisos, secretos en el repo, config y políticas
-./tests/test-access.sh          # contra su bóveda: 80 comprobaciones de permisos (pide token)
+./tests/test-access.sh          # sandbox HTTPS con pruebas de permisos, sin token externo
 ./tests/sandbox-test.sh         # extremo a extremo en una instancia desechable (puerto 18200), sin sudo
-./tests/sandbox-test.sh --tls   # igual, con el perfil HTTPS
+./tests/sandbox-test.sh --tls   # equivale a test-access.sh
 ```
 
 `test-access.sh` verifica, para G1 y G12: login, TTL ≤ 1 h, lectura de lo propio (200), **lectura/listado de lo ajeno (403)**, escritura/borrado/destrucción propios (403), acceso a `sys/*`, a AppRole y a Raft (403), token ausente/falso/revocado (403), credenciales cruzadas (400) y los límites de `admin-secretos`.
-`sandbox-test.sh` necesita el binario `bao` en el `PATH` (o `BAO_BIN=/ruta/bao`).
+`sandbox-test.sh` necesita ss, curl, OpenSSL, Python 3, Node >= 18 y el binario `bao` en el `PATH` (o `BAO_BIN=/ruta/bao`).
+
+Ambas entradas funcionales crean un servidor temporal en Ubuntu como usuario normal. Ignoran las credenciales de la sesión y el archivo .env local. Necesitan los puertos 18200 y 18201 libres. Los intentos de escritura, borrado y sellado se realizan exclusivamente allí. La prueba valida las plantillas del repositorio. Consulte la [validación de la etapa 1](docs/operaciones.md#validación-de-la-etapa-1).
 
 ## 7. Recuperación
 
