@@ -1,0 +1,1 @@
+d765a0f4dd2d69dc44c423d658f49104bf711faf fix: detectar controladores de cgroups v2 y distinguir límites opcionales de fallos

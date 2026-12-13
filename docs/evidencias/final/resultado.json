@@ -1,0 +1,26 @@
+{
+  "utc": "2026-12-13T18:08:32.395612+00:00",
+  "resultado": "APROBADO_CON_ADVERTENCIAS",
+  "limites_obligatorios": false,
+  "advertencias": [
+    "cpu no habilitado en /sys/fs/cgroup/system.slice/cgroup.subtree_control",
+    "cpu.max ausente, valor no verificable"
+  ],
+  "commit": 0,
+  "estado": 0,
+  "sistema": 0,
+  "bao": 0,
+  "node": 0,
+  "shellcheck": 0,
+  "python3": 0,
+  "openssl": 0,
+  "estaticas": 0,
+  "local": 0,
+  "node-test": 0,
+  "unidades": 0,
+  "servicio": 0,
+  "activo": 0,
+  "cgroups": 0,
+  "https": 0,
+  "http-local": 0
+}

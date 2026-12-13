@@ -1,0 +1,34 @@
+{
+  "ruta": "/sys/fs/cgroup/system.slice/openbao.service",
+  "disponibles_raiz": [
+    "cpuset",
+    "cpu",
+    "io",
+    "memory",
+    "hugetlb",
+    "pids",
+    "rdma",
+    "misc",
+    "dmem"
+  ],
+  "habilitados_padre": [
+    "memory",
+    "pids"
+  ],
+  "controladores_servicio": [
+    "memory",
+    "pids"
+  ],
+  "advertencias": [
+    "cpu no habilitado en /sys/fs/cgroup/system.slice/cgroup.subtree_control",
+    "cpu.max ausente, valor no verificable"
+  ],
+  "perfil_exigido": false,
+  "cpu.stat": "usage_usec 60169139\nuser_usec 24614142\nsystem_usec 35554997\nnice_usec 0\ncore_sched.force_idle_usec 0",
+  "cpu.max": null,
+  "memory.current": "181673984",
+  "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0",
+  "memory.high": "max",
+  "memory.max": "max",
+  "memory.swap.max": "0"
+}

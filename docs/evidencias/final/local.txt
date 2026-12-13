@@ -1,0 +1,14 @@
+test_astro_boundary (__main__.Local.test_astro_boundary) ... ok
+test_cgroup (__main__.Local.test_cgroup) ... ok
+test_cgroup_errors (__main__.Local.test_cgroup_errors) ... ok
+test_client (__main__.Local.test_client) ... ok
+test_cpu_not_enabled (__main__.Local.test_cpu_not_enabled) ... ok
+test_missing_swap (__main__.Local.test_missing_swap) ... ok
+test_operator_contracts (__main__.Local.test_operator_contracts) ... ok
+test_profile (__main__.Local.test_profile) ... ok
+test_tls (__main__.Local.test_tls) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.235s
+
+OK

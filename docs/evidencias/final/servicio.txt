@@ -1,0 +1,6 @@
+ActiveState=active
+Restart=on-failure
+NRestarts=0
+ControlGroup=/system.slice/openbao.service
+MemoryCurrent=181673984
+CPUUsageNSec=60168629000
