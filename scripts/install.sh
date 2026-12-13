@@ -81,8 +81,11 @@ else
 fi
 
 # ---- Comprobaciones previas ----
-# En un subshell: os-release define VERSION, ID, etc. y pisaria nuestras variables
-os_id="$( . /etc/os-release 2>/dev/null; echo "${ID:-}" )"
+# Leer solo ID, sin ejecutar os-release ni importar VERSION.
+[[ -r /etc/os-release ]] || die "No se puede leer /etc/os-release"
+os_id="$(sed -n 's/^ID=//p' /etc/os-release)"
+os_id="${os_id%\"}"; os_id="${os_id#\"}"
+os_id="${os_id%\'}"; os_id="${os_id#\'}"
 [[ $os_id == ubuntu || $os_id == debian ]] || die "Solo se soporta Ubuntu/Debian (detectado: ${os_id:-desconocido})."
 if [[ ! -d /run/systemd/system ]]; then
   if [[ $DRY_RUN -eq 1 ]]; then warn "systemd no esta activo en este entorno."; else

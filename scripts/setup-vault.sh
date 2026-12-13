@@ -52,7 +52,8 @@ fi
 
 # ---- 2. Politicas ----
 info "Politicas"
-for p in g1-control-financiero g12-lexflow admin-secretos purga-kv; do
+APPS=(g1-control-financiero g12-lexflow)
+for p in "${APPS[@]}" admin-secretos purga-kv; do
   bao policy write "$p" "$REPO_ROOT/policies/$p.hcl" >/dev/null
   ok "politica $p"
 done

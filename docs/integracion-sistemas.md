@@ -51,5 +51,5 @@ Estos nombres son una **propuesta**; deben ajustarse a lo que cada sistema realm
 ## Cómo añadir un tercer sistema
 
 1. Copie `policies/g12-lexflow.hcl` a `policies/gNN-nombre.hcl` y cambie el prefijo.
-2. Añádalo a `APPS` y a `app_fullname`/`app_port` en `scripts/lib/common.sh`, y a los bucles de `setup-vault.sh`.
+2. Añádalo a `APPS` en `scripts/setup-vault.sh` y a `app_fullname` y `app_port` en `scripts/lib/common.sh`.
 3. Añada sus pruebas en `tests/test-access.sh` y ejecute `./tests/static-checks.sh`.

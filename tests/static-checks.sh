@@ -6,14 +6,32 @@
 #   - configuracion y politicas coherentes con las decisiones del proyecto
 # Uso: ./tests/static-checks.sh
 set -uo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
+cd "$ROOT" || exit 1
 PASS=0; FAIL=0
 t() { # t "descripcion" comando...
   local d="$1"; shift
   if "$@" >/dev/null 2>&1; then printf '  [ OK ] %s\n' "$d"; PASS=$((PASS+1)); else printf '  [FALLA] %s\n' "$d"; FAIL=$((FAIL+1)); fi
 }
-files() { find . -type f -not -path './.git/*' -not -path './tests/static-checks.sh' "$@"; }
+git_executable() {
+  git ls-files -s -- "$1" | grep '^100755 ' >/dev/null
+}
+demo_markers() {
+  local file
+  for file in examples/demo-secrets/*.json; do
+    grep -q FICTICIO "$file" || return 1
+  done
+}
+no_tracked_ignored() {
+  local ignored
+  ignored="$(git ls-files -ci --exclude-standard)" || return 1
+  [[ -z $ignored ]]
+}
+sandbox_rejects() {
+  local status=0
+  env BAO_TEST_ISOLATED=1 BAO_ADDR="$1" bash scripts/lib/common.sh || status=$?
+  [[ $status == 1 ]]
+}
 
 echo "== Scripts =="
 for f in scripts/*.sh scripts/lib/*.sh tests/*.sh examples/curl/*.sh; do
@@ -23,7 +41,13 @@ python_cmd=python3
 command -v python3 >/dev/null || python_cmd=python
 t "python: sintaxis de openbao_client.py" "$python_cmd" -c "import ast,sys; ast.parse(open('examples/python/openbao_client.py').read())"
 if command -v shellcheck >/dev/null; then
-  t "shellcheck" shellcheck -x -P SCRIPTDIR scripts/*.sh scripts/lib/*.sh tests/*.sh examples/curl/*.sh
+  if shellcheck -x -P SCRIPTDIR scripts/*.sh scripts/lib/*.sh tests/*.sh examples/curl/*.sh; then
+    echo "  [ OK ] shellcheck"
+    PASS=$((PASS+1))
+  else
+    echo "  [FALLA] shellcheck"
+    FAIL=$((FAIL+1))
+  fi
 else
   echo "  [OMITIDO] shellcheck no esta instalado"
 fi
@@ -31,7 +55,7 @@ case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
     echo "[OMITIDO] permisos POSIX pendientes en Ubuntu. Se comprueba el indice Git."
     for f in scripts/*.sh tests/*.sh examples/curl/*.sh; do
-      t "modo Git 100755: $f" bash -c 'git ls-files -s -- "$1" | grep "^100755 " >/dev/null' _ "$f"
+      t "modo Git 100755: $f" git_executable "$f"
     done ;;
   *)
     for f in scripts/*.sh tests/*.sh examples/curl/*.sh; do
@@ -66,22 +90,22 @@ t ".env.example no contiene token ni claves" bash -c "! grep -Eiq '^[^#]*(TOKEN|
 t "sin tokens reales (hvs./hvb./s.xxxx) en el repo" bash -c "! grep -rIEn '\b(hvs|hvb|hvr)\.[A-Za-z0-9_-]{20,}|\bs\.[A-Za-z0-9]{24}\b' --exclude-dir=.git --exclude=static-checks.sh ."
 t "sin claves privadas PEM en el repo" bash -c "! grep -rIl 'BEGIN [A-Z ]*PRIVATE KEY' --exclude-dir=.git --exclude=static-checks.sh ."
 t "sin salidas de init (Unseal Key N: / Initial Root Token:) con valores" bash -c "! grep -rIEn '(Unseal Key [0-9]+|Initial Root Token):[[:space:]]+[A-Za-z0-9+/=._-]{20,}' --exclude-dir=.git --exclude=static-checks.sh ."
-t "secretos de demo marcados como FICTICIOS" bash -c 'for f in examples/demo-secrets/*.json; do grep -q FICTICIO "$f" || exit 1; done'
+t "secretos de demo marcados como FICTICIOS" demo_markers
 if git rev-parse --git-dir >/dev/null 2>&1; then
   for name in .env .env.__probe g1-control-financiero.env g12-lexflow.env app.env.local app.token ca.key.old tls.p12 backup.snap.gz; do
     t "git ignora $name" git check-ignore -q --no-index "$name"
   done
   t "git permite .env.example" bash -c '! git check-ignore -q --no-index .env.example'
-  t "sin archivos rastreados ignorados" bash -c 'test -z "$(git ls-files -ci --exclude-standard)"'
+  t "sin archivos rastreados ignorados" no_tracked_ignored
   t "git: no hay archivos sensibles versionados" bash -c "! git ls-files | grep -Eq '(^|/)\.env$|\.(key|pem|snap|token)$'"
 fi
 
 echo "== Configuracion =="
 for addr in '' http://127.0.0.1:8200 https://127.0.0.1:8200 https://example.invalid:18200; do
-  t "sandbox rechaza destino ${addr:-vacio}" bash -c 'BAO_TEST_ISOLATED=1 BAO_ADDR="$1" bash -c "source scripts/lib/common.sh"; test "$?" -eq 1' _ "$addr"
+  t "sandbox rechaza destino ${addr:-vacio}" sandbox_rejects "$addr"
 done
 for addr in http://127.0.0.1:18200 https://127.0.0.1:18200; do
-  t "sandbox acepta $addr" env BAO_TEST_ISOLATED=1 BAO_ADDR="$addr" bash -c 'source scripts/lib/common.sh'
+  t "sandbox acepta $addr" env BAO_TEST_ISOLATED=1 BAO_ADDR="$addr" bash scripts/lib/common.sh
 done
 for p in wsl server; do
   c="config/openbao.$p.hcl"

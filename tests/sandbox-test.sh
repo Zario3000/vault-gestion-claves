@@ -128,7 +128,10 @@ start_server
 if grep -Eq '\[(WARN|ERROR)\]' "$T/server.log"; then echo "FALLA: el servidor emitio avisos/errores al arrancar con la config del repo"; exit 1; fi
 echo "OK: arranque sin avisos ni errores (la config del repo es valida para esta version)"
 state="$(vault_state)"
-[[ $state == uninitialized ]] && echo "OK: arranca SIN inicializar (no hay auto-inicializacion)" || { echo "FALLA: estado $state"; exit 1; }
+if [[ $state != uninitialized ]]; then
+  die "FALLA: se esperaba una boveda sin inicializar, estado $state"
+fi
+echo "OK: arranca SIN inicializar (no hay auto-inicializacion)"
 
 echo "### [2/6] Inicializacion (1 clave, solo para la prueba)"
 out="$("$BAO" operator init -key-shares=1 -key-threshold=1)"
@@ -182,7 +185,10 @@ echo "### [6/6] Persistencia Raft tras reinicio"
 kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null || true; SERVER_PID=""
 start_server
 state="$(vault_state)"
-[[ $state == sealed ]] && echo "OK: tras reiniciar queda SELLADA" || { echo "FALLA: estado $state"; exit 1; }
+if [[ $state != sealed ]]; then
+  die "FALLA: se esperaba una boveda sellada, estado $state"
+fi
+echo "OK: tras reiniciar queda SELLADA"
 unseal_test
 "$BAO" kv get -mount=secret -field=app_port g12-lexflow/app | grep -x 3012 >/dev/null
 echo "OK: los secretos persisten (G12 app_port=3012)"

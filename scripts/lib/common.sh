@@ -58,7 +58,6 @@ app_port() {
     g12-lexflow)           echo 3012 ;;
   esac
 }
-APPS=(g1-control-financiero g12-lexflow)
 
 # ---------- Utilidades ----------
 need_cmd() { command -v "$1" >/dev/null 2>&1 || die "Falta el comando '$1'. ${2:-}"; }
