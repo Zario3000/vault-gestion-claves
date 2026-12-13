@@ -1,5 +1,7 @@
 # Operación y evaluación de P4
 
+La [validación estricta del 13 de diciembre de 2026](entrega.md) acreditó una cuota de CPU del 100 %, MemoryHigh de 384 MiB, MemoryMax de 512 MiB y MemorySwapMax de 0. Los procedimientos siguientes sirven para instalar, mantener o comprobar cambios futuros. Conserve las [evidencias originales](evidencias/validacion-estricta/) y guarde cada ejecución nueva en un directorio distinto.
+
 ## Claves Transit y política de rotación
 
 El operador de aprovisionamiento crea dos claves AES-256-GCM no exportables. El setup comprueba el tipo y rechaza claves derivadas, exportables, con borrado o respaldo en claro permitido. Una segunda ejecución no cambia su versión. Cada aplicación dispone exclusivamente de update en sus rutas de encrypt y decrypt, además de lectura KV y metadatos propios. No puede crear claves, exportarlas, rotarlas ni configurar el motor. La política transit-rotacion queda reservada al operador de claves. No la combine con la identidad de aplicación.

@@ -2,6 +2,21 @@
 
 Use las guías independientes de [G1 Control Financiero](integracion-g1.md) y [G12 LexFlow](integracion-g12.md). Hay clientes reutilizables y un endpoint Astro de servidor. La aceptación de negocio requiere el código y los datos acordados con cada equipo.
 
+## Aceptación por aplicación
+
+El [informe de P4](entrega.md) cubre los clientes de ejemplo en un entorno aislado. Registre la aceptación de cada aplicación por separado.
+
+| Aplicación | Puerto de la aplicación | Identidad de servidor | Estado |
+|---|---:|---|---|
+| [Control Financiero](integracion-g1.md) | 3001 | `g1-control-financiero` | Pendiente con G1 |
+| [LexFlow](integracion-g12.md) | 3012 | `g12-lexflow` | Pendiente con G12 |
+
+1. Acordar los campos KV imprescindibles y el dato que se cifrará si se utiliza Transit. Comunicar nombres y tipos por separado de los valores.
+2. Comprobar desde el servidor la conexión HTTPS a OpenBao en 8200. Entre VM, seguir la [guía de red privada](red-privada.md). Entregar únicamente el archivo AppRole del grupo por un canal seguro, con permisos 0600 en un directorio 0700.
+3. Configurar el cliente en el backend. En Astro mantener las credenciales fuera de `PUBLIC_*`. Validar una operación autorizada con datos ficticios y comprobar que el navegador y los logs no reciban tokens, secretos KV ni credenciales.
+4. En un entorno de integración comprobar la renovación o reautenticación y el manejo de indisponibilidad. Reservar las pruebas de escritura, borrado y acceso cruzado para el sandbox de P4.
+5. Registrar grupo, fecha, versión de la aplicación, operación, resultado esperado y observado y responsable. Adjuntar solo evidencia depurada. Una respuesta 204 del ejemplo de salud acredita conectividad y deja pendiente la operación de negocio.
+
 ## Lo que ya está listo (por sistema)
 
 | Elemento | G1 | G12 |
@@ -39,7 +54,7 @@ Estos nombres son una **propuesta**; deben ajustarse a lo que cada sistema realm
 8. Con qué frecuencia debe rotarse cada secreto y si la aplicación puede recargarlo sin reiniciar.
 
 ### Red y acceso
-9. IP o nombre desde el que se conectará cada sistema (para `token_bound_cidrs` y para decidir si hace falta HTTPS en red).
+9. IP o nombre desde el que se conectará cada backend para definir las reglas de firewall y evaluar `token_bound_cidrs`.
 10. ¿La aplicación corre en el mismo equipo que OpenBao? Si no, HTTPS es obligatorio (ver [seguridad.md](seguridad.md)).
 11. Puerto de la aplicación (confirmar 3001 / 3012) y si exponen un endpoint de salud que pueda consultar `GET /v1/sys/health`.
 

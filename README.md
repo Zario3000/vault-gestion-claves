@@ -2,7 +2,11 @@
 
 ## Entrega de Sistemas Operativos
 
-Base de referencia `062d479` en `jhon10-a`. La etapa 1 tiene [99 comprobaciones estáticas](docs/evidencias/etapa1/pruebas-estaticas-corregidas.txt) y 88 funcionales por perfil ([HTTPS](docs/evidencias/etapa1/pruebas-funcionales-https.txt), [HTTP local](docs/evidencias/etapa1/pruebas-funcionales-http.txt)). Esos registros son históricos. La entrega ampliada se valida por separado.
+**P4 listo para integración · [Validación estricta APROBADA](docs/evidencias/validacion-estricta/integral/resultado.json)** sin advertencias en Ubuntu VMware con OpenBao 2.7.3. Se ejecutó sobre `45d1028` en `jhon10-a` y las evidencias se incorporaron en `af37c52`.
+
+- **Servicio instalado** · CPU equivalente a un núcleo lógico, umbral de memoria de 384 MiB, máximo de 512 MiB y swap desactivada para el servicio.
+- **Pruebas** · 99 estáticas, 9 de Python, 2 de Node.js y 88 de acceso por cada perfil (HTTPS y HTTP local), todas aprobadas. Los entornos desechables acreditan aislamiento, rotación Transit y restauración Raft. La carga HTTPS completó 960 operaciones sin errores finales.
+- **Integración** · Falta validar una operación de negocio en cada aplicación real. El [informe de entrega](docs/entrega.md) distingue las mediciones del servicio y del sandbox y enlaza los registros originales.
 
 | Necesidad | Guía |
 |---|---|
@@ -217,7 +221,7 @@ El usuario de sistema `openbao` se conserva (para quitarlo: `sudo userdel openba
 - Credenciales AppRole y snapshots: archivos `0600` en directorios `0700` **fuera del repositorio**.
 - Permisos: configuración `root:openbao 0640`, datos `0700`, sin `777` en ningún sitio (verificado por pruebas).
 - OpenBao escucha solo en **127.0.0.1**; no se expone a la red. No se usa modo `-dev`.
-- Cada sistema tiene una política de **solo lectura** limitada a su prefijo; tokens de 1 h (máx. 4 h).
+- Cada sistema puede leer su KV, consultar sus metadatos y cifrar o descifrar con su propia clave Transit. Sus tokens duran 1 h y se pueden renovar hasta un máximo de 4 h.
 - Auditoría activa en `/var/log/openbao/audit.log` (los valores van con HMAC, no en claro).
 - **HTTP no es seguro.** El perfil `wsl` usa HTTP únicamente porque el tráfico no sale de `127.0.0.1` en una máquina de laboratorio. Para cualquier despliegue real use HTTPS con certificado de una CA propia o pública. Guía: [docs/seguridad.md](docs/seguridad.md).
 
@@ -228,4 +232,4 @@ El usuario de sistema `openbao` se conserva (para quitarlo: `sudo userdel openba
 - No hay código de G1 ni G12 en este repositorio: los ejemplos son genéricos y las preguntas pendientes para cada equipo están en [docs/integracion-sistemas.md](docs/integracion-sistemas.md).
 - Nodo único (sin alta disponibilidad). Raft lo permite ampliar, pero queda fuera del alcance.
 - Restaurar un snapshot en una instalación *nueva* con otras claves no está validado; el procedimiento verificado es restaurar en la misma instancia o conservar el directorio de datos.
-- La ampliación debe validarse en la VM con las unidades y cuotas que se usen en la entrega. La aplicación de ejemplo Astro no contiene el código de negocio de los compañeros.
+- La validación de cuotas acredita la configuración activa durante la captura. La aplicación de ejemplo Astro sirve para comprobar la conexión desde el servidor.
