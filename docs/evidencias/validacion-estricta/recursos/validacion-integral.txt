@@ -1,0 +1,643 @@
+Evidencias: /home/jhon/p4-final-avaie_c_
+== commit ==
+45d1028c903de50835934f7ec3bb18db558097cd docs: agregar evidencias de validacion integral en Ubuntu
+== estado ==
+## jhon10-a...origin/jhon10-a
+== sistema ==
+Linux 7.0.0-48-generic x86_64 GNU/Linux
+== bao ==
+OpenBao v2.7.3 (0439ef5812538733afb277b4445a54706edc1db7), committed 2026-11-19T20:06:41Z
+== node ==
+v22.22.1
+== shellcheck ==
+ShellCheck - shell script analysis tool
+version: 0.11.0
+license: GNU General Public License, version 3
+website: https://www.shellcheck.net
+== python3 ==
+Python 3.14.4
+== openssl ==
+OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)
+== estaticas ==
+== Scripts ==
+  [ OK ] sintaxis bash: scripts/approle-credentials.sh
+  [ OK ] sintaxis bash: scripts/backup.sh
+  [ OK ] sintaxis bash: scripts/init-vault.sh
+  [ OK ] sintaxis bash: scripts/install.sh
+  [ OK ] sintaxis bash: scripts/setup-vault.sh
+  [ OK ] sintaxis bash: scripts/start.sh
+  [ OK ] sintaxis bash: scripts/status.sh
+  [ OK ] sintaxis bash: scripts/uninstall.sh
+  [ OK ] sintaxis bash: scripts/unseal.sh
+  [ OK ] sintaxis bash: scripts/lib/common.sh
+  [ OK ] sintaxis bash: tests/sandbox-test.sh
+  [ OK ] sintaxis bash: tests/static-checks.sh
+  [ OK ] sintaxis bash: tests/test-access.sh
+  [ OK ] sintaxis bash: examples/curl/read-secret.sh
+  [ OK ] python: sintaxis de openbao_client.py
+  [ OK ] shellcheck
+  [ OK ] ejecutable: scripts/approle-credentials.sh
+  [ OK ] ejecutable: scripts/backup.sh
+  [ OK ] ejecutable: scripts/init-vault.sh
+  [ OK ] ejecutable: scripts/install.sh
+  [ OK ] ejecutable: scripts/setup-vault.sh
+  [ OK ] ejecutable: scripts/start.sh
+  [ OK ] ejecutable: scripts/status.sh
+  [ OK ] ejecutable: scripts/uninstall.sh
+  [ OK ] ejecutable: scripts/unseal.sh
+  [ OK ] ejecutable: tests/sandbox-test.sh
+  [ OK ] ejecutable: tests/static-checks.sh
+  [ OK ] ejecutable: tests/test-access.sh
+  [ OK ] ejecutable: examples/curl/read-secret.sh
+  [ OK ] sin escritura para grupo u otros en archivos y directorios
+  [ OK ] ningun script usa chmod 777/666
+  [ OK ] ningun script usa 'curl -k' / --insecure
+  [ OK ] sin modo dev (bao server -dev)
+  [ OK ] sin Docker
+== Correcciones de auditoria (C1-C6) ==
+  [ OK ] C1 install.sh detecta 'instalado' con dpkg-query (estado ii), no con dpkg -s
+  [ OK ] C2 unseal.sh no oculta el aviso de la clave (sin >/dev/null en 'operator unseal')
+  [ OK ] C3 README/wsl2-vs-server mencionan localhostForwarding
+  [ OK ] C3 ningun documento aconseja usar la IP de WSL como acceso
+  [ OK ] C4 /etc/openbao queda root:openbao (no openbao:openbao)
+  [ OK ] C4 openbao.env se corrige a root:openbao 0640
+  [ OK ] C5 README documenta export BAO_ADDR=http://127.0.0.1:8200
+  [ OK ] C5 operaciones.md documenta export BAO_ADDR=http://127.0.0.1:8200
+  [ OK ] C6 apt-get install usa --force-confold
+== Secretos y Git ==
+  [ OK ] .gitignore ignora .env
+  [ OK ] .gitignore ignora claves y certificados privados
+  [ OK ] .gitignore ignora snapshots
+  [ OK ] .env.example existe
+  [ OK ] .env.example no contiene token ni claves
+  [ OK ] sin tokens reales (hvs./hvb./s.xxxx) en el repo
+  [ OK ] sin claves privadas PEM en el repo
+  [ OK ] sin salidas de init (Unseal Key N: / Initial Root Token:) con valores
+  [ OK ] secretos de demo marcados como FICTICIOS
+  [ OK ] git ignora .env
+  [ OK ] git ignora .env.__probe
+  [ OK ] git ignora g1-control-financiero.env
+  [ OK ] git ignora g12-lexflow.env
+  [ OK ] git ignora app.env.local
+  [ OK ] git ignora app.token
+  [ OK ] git ignora ca.key.old
+  [ OK ] git ignora tls.p12
+  [ OK ] git ignora backup.snap.gz
+  [ OK ] git permite .env.example
+  [ OK ] sin archivos rastreados ignorados
+  [ OK ] git: no hay archivos sensibles versionados
+== Configuracion ==
+  [ OK ] sandbox rechaza destino vacio
+  [ OK ] sandbox rechaza destino http://127.0.0.1:8200
+  [ OK ] sandbox rechaza destino https://127.0.0.1:8200
+  [ OK ] sandbox rechaza destino https://example.invalid:18200
+  [ OK ] sandbox acepta http://127.0.0.1:18200
+  [ OK ] sandbox acepta https://127.0.0.1:18200
+  [ OK ] config/openbao.wsl.hcl: almacenamiento raft
+  [ OK ] config/openbao.wsl.hcl: ui = true
+  [ OK ] config/openbao.wsl.hcl: escucha en 127.0.0.1:8200
+  [ OK ] config/openbao.wsl.hcl: no escucha en 0.0.0.0
+  [ OK ] config/openbao.wsl.hcl: cluster_addr definido (obligatorio con Raft)
+  [ OK ] config/openbao.wsl.hcl: auditoria declarativa (audit "file")
+  [ OK ] config/openbao.wsl.hcl: sin campos obsoletos (disable_mlock)
+  [ OK ] config/openbao.server.hcl: almacenamiento raft
+  [ OK ] config/openbao.server.hcl: ui = true
+  [ OK ] config/openbao.server.hcl: escucha en 127.0.0.1:8200
+  [ OK ] config/openbao.server.hcl: no escucha en 0.0.0.0
+  [ OK ] config/openbao.server.hcl: cluster_addr definido (obligatorio con Raft)
+  [ OK ] config/openbao.server.hcl: auditoria declarativa (audit "file")
+  [ OK ] config/openbao.server.hcl: sin campos obsoletos (disable_mlock)
+  [ OK ] perfil wsl: HTTP solo con loopback (tls_disable + 127.0.0.1)
+  [ OK ] perfil server: HTTPS (tls_cert_file / tls_key_file) y sin tls_disable
+  [ OK ] drop-in systemd no redefine ExecStart
+== Politicas ==
+  [ OK ] admin sin purga ni control global de roles
+  [ OK ] purga separada
+  [ OK ] policies/g1-control-financiero.hcl: solo menciona rutas propias
+  [ OK ] policies/g1-control-financiero.hcl: no menciona al otro sistema en rutas
+  [ OK ] policies/g1-control-financiero.hcl: permisos exactos de KV y Transit
+  [ OK ] policies/g1-control-financiero.hcl: sin acceso a sys/
+  [ OK ] policies/g12-lexflow.hcl: solo menciona rutas propias
+  [ OK ] policies/g12-lexflow.hcl: no menciona al otro sistema en rutas
+  [ OK ] policies/g12-lexflow.hcl: permisos exactos de KV y Transit
+  [ OK ] policies/g12-lexflow.hcl: sin acceso a sys/
+  [ OK ] admin-secretos no concede sudo ni sys/raw ni sys/seal
+  [ OK ] ninguna politica es 'path "*"'
+
+Resultado: 99 correctas, 0 con fallo
+== local ==
+test_astro_boundary (__main__.Local.test_astro_boundary) ... ok
+test_cgroup (__main__.Local.test_cgroup) ... ok
+test_cgroup_errors (__main__.Local.test_cgroup_errors) ... ok
+test_client (__main__.Local.test_client) ... ok
+test_cpu_not_enabled (__main__.Local.test_cpu_not_enabled) ... ok
+test_missing_swap (__main__.Local.test_missing_swap) ... ok
+test_operator_contracts (__main__.Local.test_operator_contracts) ... ok
+test_profile (__main__.Local.test_profile) ... ok
+test_tls (__main__.Local.test_tls) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.279s
+
+OK
+== node-test ==
+TAP version 13
+# Subtest: rechaza HTTP remoto, grupos cruzados y nombres con rutas
+ok 1 - rechaza HTTP remoto, grupos cruzados y nombres con rutas
+  ---
+  duration_ms: 5.07484
+  type: 'test'
+  ...
+# Subtest: 20 lectores, renovacion, TTL maximo, reintentos y cierre
+ok 2 - 20 lectores, renovacion, TTL maximo, reintentos y cierre
+  ---
+  duration_ms: 476.692269
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 837.17559
+== unidades ==
+== servicio ==
+ActiveState=active
+Restart=on-failure
+NRestarts=0
+ControlGroup=/system.slice/openbao.service
+MemoryCurrent=181694464
+CPUUsageNSec=66982863000
+== activo ==
+active
+== cgroups ==
+{
+  "ruta": "/sys/fs/cgroup/system.slice/openbao.service",
+  "disponibles_raiz": [
+    "cpuset",
+    "cpu",
+    "io",
+    "memory",
+    "hugetlb",
+    "pids",
+    "rdma",
+    "misc",
+    "dmem"
+  ],
+  "habilitados_padre": [
+    "cpu",
+    "memory",
+    "pids"
+  ],
+  "controladores_servicio": [
+    "cpu",
+    "memory",
+    "pids"
+  ],
+  "advertencias": [],
+  "perfil_exigido": true,
+  "cpu.stat": "usage_usec 66983310\nuser_usec 27573561\nsystem_usec 39409749\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 82\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+  "cpu.max": "100000 100000",
+  "memory.current": "181694464",
+  "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0",
+  "memory.high": "402653184",
+  "memory.max": "536870912",
+  "memory.swap.max": "0"
+}
+== https ==
+### [1/6] Arranque con config/openbao.server.hcl (https://127.0.0.1:18200)
+OpenBao v2.7.3 (0439ef5812538733afb277b4445a54706edc1db7), committed 2026-11-19T20:06:41Z
+OK: arranque sin avisos ni errores (la config del repo es valida para esta version)
+OK: arranca SIN inicializar (no hay auto-inicializacion)
+### [2/6] Inicializacion (1 clave, solo para la prueba)
+OK: boveda inicializada y desbloqueada
+### [3/6] setup-vault.sh --demo
+[INFO] Motor de secretos KV v2 en secret/
+[ OK ] KV v2 habilitado en secret/
+[INFO] Transit
+[ OK ] transit/keys/g1-control-financiero verificada
+[ OK ] transit/keys/g12-lexflow verificada
+[INFO] Politicas
+[ OK ] politica g1-control-financiero
+[ OK ] politica g12-lexflow
+[ OK ] politica admin-secretos
+[ OK ] politica purga-kv
+[ OK ] politica transit-rotacion
+[ OK ] politica backup-raft
+[INFO] Autenticacion AppRole
+[ OK ] approle/ habilitado
+[ OK ] rol g1-control-financiero  (politica g1-control-financiero, token 1h/max 4h, puerto del sistema: 3001)
+[ OK ] rol g12-lexflow  (politica g12-lexflow, token 1h/max 4h, puerto del sistema: 3012)
+[INFO] Auditoria
+[ OK ] dispositivo de auditoria to-file/ activo (definido en openbao.hcl)
+[INFO] Secretos de demostracion (FICTICIOS)
+[ OK ] secret/g1-control-financiero/database creado
+[ OK ] secret/g1-control-financiero/app creado
+[ OK ] secret/g12-lexflow/database creado
+[ OK ] secret/g12-lexflow/app creado
+
+[ OK ] Configuracion terminada.
+Siguiente: ./scripts/approle-credentials.sh g1   (y g12)  y  ./tests/test-access.sh
+### [3b] setup-vault.sh de nuevo (idempotencia)
+[INFO] Motor de secretos KV v2 en secret/
+[ OK ] secret/ ya es KV v2
+[INFO] Transit
+[ OK ] transit/keys/g1-control-financiero verificada
+[ OK ] transit/keys/g12-lexflow verificada
+[INFO] Politicas
+[ OK ] politica g1-control-financiero
+[ OK ] politica g12-lexflow
+[ OK ] politica admin-secretos
+[ OK ] politica purga-kv
+[ OK ] politica transit-rotacion
+[ OK ] politica backup-raft
+[INFO] Autenticacion AppRole
+[ OK ] approle/ ya esta habilitado
+[ OK ] rol g1-control-financiero  (politica g1-control-financiero, token 1h/max 4h, puerto del sistema: 3001)
+[ OK ] rol g12-lexflow  (politica g12-lexflow, token 1h/max 4h, puerto del sistema: 3012)
+[INFO] Auditoria
+[ OK ] dispositivo de auditoria to-file/ activo (definido en openbao.hcl)
+[INFO] Secretos de demostracion (FICTICIOS)
+[ OK ] secret/g1-control-financiero/database ya existe (no se sobrescribe)
+[ OK ] secret/g1-control-financiero/app ya existe (no se sobrescribe)
+[ OK ] secret/g12-lexflow/database ya existe (no se sobrescribe)
+[ OK ] secret/g12-lexflow/app ya existe (no se sobrescribe)
+
+[ OK ] Configuracion terminada.
+Siguiente: ./scripts/approle-credentials.sh g1   (y g12)  y  ./tests/test-access.sh
+### [4/6] tests/test-access.sh
+== Infraestructura ==
+  [ OK ] KV v2 montado en secret/
+  [ OK ] AppRole habilitado
+  [ OK ] auditoria activa (to-file/)
+  [ OK ] politica g1-control-financiero existe
+  [ OK ] politica g12-lexflow existe
+  [ OK ] politica admin-secretos existe
+  [ OK ] demo cargada (secret/g1-control-financiero/database)
+  [ OK ] demo cargada (secret/g12-lexflow/database)
+== Sistema g1-control-financiero (puerto 3001) ==
+  [ OK ] login AppRole entrega token
+  [ OK ] token tiene la politica g1-control-financiero
+  [ OK ] token NO tiene la politica del otro sistema (g12-lexflow)
+  [ OK ] token NO tiene admin-secretos
+  [ OK ] token NO tiene root
+  [ OK ] TTL del token <= 3600 s (actual: 3600)
+  [ OK ] lee su secreto database (HTTP 200)
+  [ OK ] lee su secreto app (HTTP 200)
+  [ OK ] lista sus secretos (HTTP 200)
+  [ OK ] NO lee secretos de g12-lexflow (HTTP 403)
+  [ OK ] NO lista secretos de g12-lexflow (HTTP 403)
+  [ OK ] NO lee metadatos de g12-lexflow (HTTP 403)
+  [ OK ] NO lee otros prefijos (secret/otro/x) (HTTP 403)
+  [ OK ] NO escribe en su propio prefijo (HTTP 403)
+  [ OK ] NO modifica su secreto existente (HTTP 403)
+  [ OK ] NO borra su secreto (HTTP 403)
+  [ OK ] NO destruye versiones (HTTP 403)
+  [ OK ] NO lee politicas (sys/policies/acl) (HTTP 403)
+  [ OK ] NO lee montajes (sys/mounts) (HTTP 403)
+  [ OK ] NO lee auditoria (sys/audit) (HTTP 403)
+  [ OK ] NO lee roles AppRole (HTTP 403)
+  [ OK ] NO genera secret_id (HTTP 403)
+  [ OK ] NO accede a Raft (snapshot) (HTTP 403)
+  [ OK ] NO puede sellar la boveda (HTTP 403)
+  [ OK ] puede consultar su propio token (HTTP 200)
+  [ OK ] puede renovar su propio token (HTTP 200)
+  [ OK ] sin token: lectura rechazada (HTTP 403)
+  [ OK ] token invalido: lectura rechazada (HTTP 403)
+  [ OK ] login con secret_id incorrecto rechazado (HTTP 400)
+  [ OK ] revoke-self funciona (HTTP 204)
+  [ OK ] token revocado ya no lee (HTTP 403)
+== Sistema g12-lexflow (puerto 3012) ==
+  [ OK ] login AppRole entrega token
+  [ OK ] token tiene la politica g12-lexflow
+  [ OK ] token NO tiene la politica del otro sistema (g1-control-financiero)
+  [ OK ] token NO tiene admin-secretos
+  [ OK ] token NO tiene root
+  [ OK ] TTL del token <= 3600 s (actual: 3599)
+  [ OK ] lee su secreto database (HTTP 200)
+  [ OK ] lee su secreto app (HTTP 200)
+  [ OK ] lista sus secretos (HTTP 200)
+  [ OK ] NO lee secretos de g1-control-financiero (HTTP 403)
+  [ OK ] NO lista secretos de g1-control-financiero (HTTP 403)
+  [ OK ] NO lee metadatos de g1-control-financiero (HTTP 403)
+  [ OK ] NO lee otros prefijos (secret/otro/x) (HTTP 403)
+  [ OK ] NO escribe en su propio prefijo (HTTP 403)
+  [ OK ] NO modifica su secreto existente (HTTP 403)
+  [ OK ] NO borra su secreto (HTTP 403)
+  [ OK ] NO destruye versiones (HTTP 403)
+  [ OK ] NO lee politicas (sys/policies/acl) (HTTP 403)
+  [ OK ] NO lee montajes (sys/mounts) (HTTP 403)
+  [ OK ] NO lee auditoria (sys/audit) (HTTP 403)
+  [ OK ] NO lee roles AppRole (HTTP 403)
+  [ OK ] NO genera secret_id (HTTP 403)
+  [ OK ] NO accede a Raft (snapshot) (HTTP 403)
+  [ OK ] NO puede sellar la boveda (HTTP 403)
+  [ OK ] puede consultar su propio token (HTTP 200)
+  [ OK ] puede renovar su propio token (HTTP 200)
+  [ OK ] sin token: lectura rechazada (HTTP 403)
+  [ OK ] token invalido: lectura rechazada (HTTP 403)
+  [ OK ] login con secret_id incorrecto rechazado (HTTP 400)
+  [ OK ] revoke-self funciona (HTTP 204)
+  [ OK ] token revocado ya no lee (HTTP 403)
+== Aislamiento entre sistemas ==
+  [ OK ] role_id de G1 + secret_id de G12 rechazado (HTTP 400)
+  [ OK ] role_id de G12 + secret_id de G1 rechazado (HTTP 400)
+== Politica admin-secretos ==
+  [ OK ] admin escribe un secreto (HTTP 200)
+  [ OK ] admin lee ese secreto (HTTP 200)
+  [ OK ] admin lee secretos de G1 (HTTP 200)
+  [ OK ] admin NO purga el secreto de prueba (HTTP 403)
+  [ OK ] admin admite borrado reversible (HTTP 204)
+  [ OK ] admin NO destruye versiones (HTTP 403)
+  [ OK ] admin NO modifica el rol g1-control-financiero (HTTP 403)
+  [ OK ] admin consulta role_id g1-control-financiero (HTTP 200)
+  [ OK ] admin NO modifica el rol g12-lexflow (HTTP 403)
+  [ OK ] admin consulta role_id g12-lexflow (HTTP 200)
+  [ OK ] admin NO puede sellar la boveda (HTTP 403)
+  [ OK ] admin NO accede a sys/raw (HTTP 403)
+  [ OK ] admin NO modifica politicas (HTTP 403)
+  [ OK ] admin NO deshabilita la auditoria (HTTP 403)
+  [ OK ] admin NO crea tokens root (HTTP 403)
+  [ OK ] revoca token administrativo (HTTP 204)
+Resultado: 88 correctas, 0 con fallo
+OK: backup sin KV
+OK: backup sin Transit
+OK: g1-control-financiero setup idempotente
+OK: g1-control-financiero ida y vuelta
+OK: g1-control-financiero denegado transit/encrypt/g12-lexflow
+OK: g1-control-financiero denegado transit/decrypt/g12-lexflow
+OK: g1-control-financiero denegado transit/keys/g1-control-financiero/rotate
+OK: g1-control-financiero denegado transit/keys/g1-control-financiero
+OK: g1-control-financiero denegado transit/keys/g1-control-financiero/config
+OK: g1-control-financiero denegado transit/export/encryption-key/g1-control-financiero
+OK: rotador sin KV
+OK: rotador sin descifrado
+OK: g1-control-financiero rotacion y compatibilidad
+OK: otra clave no puede descifrar
+OK: g1-control-financiero renovacion real
+OK: g12-lexflow setup idempotente
+OK: g12-lexflow ida y vuelta
+OK: g12-lexflow denegado transit/encrypt/g1-control-financiero
+OK: g12-lexflow denegado transit/decrypt/g1-control-financiero
+OK: g12-lexflow denegado transit/keys/g12-lexflow/rotate
+OK: g12-lexflow denegado transit/keys/g12-lexflow
+OK: g12-lexflow denegado transit/keys/g12-lexflow/config
+OK: g12-lexflow denegado transit/export/encryption-key/g12-lexflow
+OK: rotador sin KV
+OK: rotador sin descifrado
+OK: g12-lexflow rotacion y compatibilidad
+OK: otra clave no puede descifrar
+OK: g12-lexflow renovacion real
+### [5/6] Credenciales y clientes
+[ OK ] Credenciales de g1-control-financiero guardadas en /tmp/p4-test.5V5KX9An/creds/g1-control-financiero.env (modo 600)
+openbao-20261213T182356950892275Z.snap: OK
+[ OK ] Snapshot guardado en /tmp/p4-test.5V5KX9An/backup/openbao-20261213T182356950892275Z.snap
+Lectura KV correcta
+Transit correcto
+Python: KV y Transit correctos
+Node: KV y Transit correctos
+{"group": "g1-control-financiero", "concurrency": 0, "seconds": 2.0, "requests": 0, "errors": 0, "success_per_s": 0.0, "cpu_pct": 0.5, "rss_peak_mib": 95.3, "p50_ms": null, "p95_ms": null, "p99_ms": null}
+{"group": "g1-control-financiero", "concurrency": 1, "seconds": 0.52, "requests": 120, "errors": 0, "success_per_s": 230.76, "cpu_pct": 69.23, "rss_peak_mib": 95.92, "p50_ms": 3.84, "p95_ms": 6.65, "p99_ms": 10.44}
+{"group": "g1-control-financiero", "concurrency": 5, "seconds": 0.316, "requests": 120, "errors": 0, "success_per_s": 379.85, "cpu_pct": 94.96, "rss_peak_mib": 101.55, "p50_ms": 11.1, "p95_ms": 25.31, "p99_ms": 32.65}
+{"group": "g1-control-financiero", "concurrency": 10, "seconds": 0.342, "requests": 120, "errors": 0, "success_per_s": 351.3, "cpu_pct": 90.75, "rss_peak_mib": 102.3, "p50_ms": 25.36, "p95_ms": 50.23, "p99_ms": 62.17}
+{"group": "g1-control-financiero", "concurrency": 20, "seconds": 0.385, "requests": 120, "errors": 0, "success_per_s": 311.68, "cpu_pct": 93.51, "rss_peak_mib": 101.62, "p50_ms": 55.66, "p95_ms": 99.33, "p99_ms": 114.93}
+[ OK ] Credenciales de g12-lexflow guardadas en /tmp/p4-test.5V5KX9An/creds/g12-lexflow.env (modo 600)
+Lectura KV correcta
+Transit correcto
+Python: KV y Transit correctos
+Node: KV y Transit correctos
+{"group": "g12-lexflow", "concurrency": 0, "seconds": 2.0, "requests": 0, "errors": 0, "success_per_s": 0.0, "cpu_pct": 0.5, "rss_peak_mib": 96.92, "p50_ms": null, "p95_ms": null, "p99_ms": null}
+{"group": "g12-lexflow", "concurrency": 1, "seconds": 0.535, "requests": 120, "errors": 0, "success_per_s": 224.42, "cpu_pct": 65.46, "rss_peak_mib": 96.92, "p50_ms": 3.96, "p95_ms": 7.02, "p99_ms": 11.89}
+{"group": "g12-lexflow", "concurrency": 5, "seconds": 0.361, "requests": 120, "errors": 0, "success_per_s": 332.13, "cpu_pct": 96.87, "rss_peak_mib": 100.17, "p50_ms": 11.86, "p95_ms": 39.29, "p99_ms": 46.53}
+{"group": "g12-lexflow", "concurrency": 10, "seconds": 0.359, "requests": 120, "errors": 0, "success_per_s": 334.67, "cpu_pct": 100.4, "rss_peak_mib": 103.81, "p50_ms": 26.68, "p95_ms": 48.47, "p99_ms": 53.23}
+{"group": "g12-lexflow", "concurrency": 20, "seconds": 0.347, "requests": 120, "errors": 0, "success_per_s": 345.56, "cpu_pct": 97.91, "rss_peak_mib": 103.94, "p50_ms": 48.02, "p95_ms": 82.3, "p99_ms": 97.37}
+[ OK ] Credenciales de p4-backup guardadas en /tmp/p4-test.5V5KX9An/creds/p4-backup.env (modo 600)
+openbao-20261213T182408590340630Z.snap: OK
+[ OK ] Snapshot guardado en /tmp/p4-test.5V5KX9An/timer/openbao-20261213T182408590340630Z.snap
+openbao-20261213T182408590340630Z.snap: OK
+OK: copia con identidad exclusiva del timer
+### [6/6] Persistencia Raft tras reinicio
+OK: tras reiniciar queda SELLADA
+OK: los secretos persisten (G12 app_port=3012)
+OK: la interfaz web responde en /ui/
+openbao-20261213T182412963536073Z.snap: OK
+[ OK ] Snapshot guardado en /tmp/p4-test.5V5KX9An/restore/openbao-20261213T182412963536073Z.snap
+openbao-20261213T182412963536073Z.snap: OK
+OK: restauracion Raft y versiones Transit
+OK: el registro de auditoria contiene eventos
+(sandbox eliminado)
+OK: sin directorio temporal ni listeners del sandbox
+SANDBOX COMPLETADO CON EXITO
+== http-local ==
+### [1/6] Arranque con config/openbao.wsl.hcl (http://127.0.0.1:18200)
+OpenBao v2.7.3 (0439ef5812538733afb277b4445a54706edc1db7), committed 2026-11-19T20:06:41Z
+OK: arranque sin avisos ni errores (la config del repo es valida para esta version)
+OK: arranca SIN inicializar (no hay auto-inicializacion)
+### [2/6] Inicializacion (1 clave, solo para la prueba)
+OK: boveda inicializada y desbloqueada
+### [3/6] setup-vault.sh --demo
+[INFO] Motor de secretos KV v2 en secret/
+[ OK ] KV v2 habilitado en secret/
+[INFO] Transit
+[ OK ] transit/keys/g1-control-financiero verificada
+[ OK ] transit/keys/g12-lexflow verificada
+[INFO] Politicas
+[ OK ] politica g1-control-financiero
+[ OK ] politica g12-lexflow
+[ OK ] politica admin-secretos
+[ OK ] politica purga-kv
+[ OK ] politica transit-rotacion
+[ OK ] politica backup-raft
+[INFO] Autenticacion AppRole
+[ OK ] approle/ habilitado
+[ OK ] rol g1-control-financiero  (politica g1-control-financiero, token 1h/max 4h, puerto del sistema: 3001)
+[ OK ] rol g12-lexflow  (politica g12-lexflow, token 1h/max 4h, puerto del sistema: 3012)
+[INFO] Auditoria
+[ OK ] dispositivo de auditoria to-file/ activo (definido en openbao.hcl)
+[INFO] Secretos de demostracion (FICTICIOS)
+[ OK ] secret/g1-control-financiero/database creado
+[ OK ] secret/g1-control-financiero/app creado
+[ OK ] secret/g12-lexflow/database creado
+[ OK ] secret/g12-lexflow/app creado
+
+[ OK ] Configuracion terminada.
+Siguiente: ./scripts/approle-credentials.sh g1   (y g12)  y  ./tests/test-access.sh
+### [3b] setup-vault.sh de nuevo (idempotencia)
+[INFO] Motor de secretos KV v2 en secret/
+[ OK ] secret/ ya es KV v2
+[INFO] Transit
+[ OK ] transit/keys/g1-control-financiero verificada
+[ OK ] transit/keys/g12-lexflow verificada
+[INFO] Politicas
+[ OK ] politica g1-control-financiero
+[ OK ] politica g12-lexflow
+[ OK ] politica admin-secretos
+[ OK ] politica purga-kv
+[ OK ] politica transit-rotacion
+[ OK ] politica backup-raft
+[INFO] Autenticacion AppRole
+[ OK ] approle/ ya esta habilitado
+[ OK ] rol g1-control-financiero  (politica g1-control-financiero, token 1h/max 4h, puerto del sistema: 3001)
+[ OK ] rol g12-lexflow  (politica g12-lexflow, token 1h/max 4h, puerto del sistema: 3012)
+[INFO] Auditoria
+[ OK ] dispositivo de auditoria to-file/ activo (definido en openbao.hcl)
+[INFO] Secretos de demostracion (FICTICIOS)
+[ OK ] secret/g1-control-financiero/database ya existe (no se sobrescribe)
+[ OK ] secret/g1-control-financiero/app ya existe (no se sobrescribe)
+[ OK ] secret/g12-lexflow/database ya existe (no se sobrescribe)
+[ OK ] secret/g12-lexflow/app ya existe (no se sobrescribe)
+
+[ OK ] Configuracion terminada.
+Siguiente: ./scripts/approle-credentials.sh g1   (y g12)  y  ./tests/test-access.sh
+### [4/6] tests/test-access.sh
+== Infraestructura ==
+  [ OK ] KV v2 montado en secret/
+  [ OK ] AppRole habilitado
+  [ OK ] auditoria activa (to-file/)
+  [ OK ] politica g1-control-financiero existe
+  [ OK ] politica g12-lexflow existe
+  [ OK ] politica admin-secretos existe
+  [ OK ] demo cargada (secret/g1-control-financiero/database)
+  [ OK ] demo cargada (secret/g12-lexflow/database)
+== Sistema g1-control-financiero (puerto 3001) ==
+  [ OK ] login AppRole entrega token
+  [ OK ] token tiene la politica g1-control-financiero
+  [ OK ] token NO tiene la politica del otro sistema (g12-lexflow)
+  [ OK ] token NO tiene admin-secretos
+  [ OK ] token NO tiene root
+  [ OK ] TTL del token <= 3600 s (actual: 3599)
+  [ OK ] lee su secreto database (HTTP 200)
+  [ OK ] lee su secreto app (HTTP 200)
+  [ OK ] lista sus secretos (HTTP 200)
+  [ OK ] NO lee secretos de g12-lexflow (HTTP 403)
+  [ OK ] NO lista secretos de g12-lexflow (HTTP 403)
+  [ OK ] NO lee metadatos de g12-lexflow (HTTP 403)
+  [ OK ] NO lee otros prefijos (secret/otro/x) (HTTP 403)
+  [ OK ] NO escribe en su propio prefijo (HTTP 403)
+  [ OK ] NO modifica su secreto existente (HTTP 403)
+  [ OK ] NO borra su secreto (HTTP 403)
+  [ OK ] NO destruye versiones (HTTP 403)
+  [ OK ] NO lee politicas (sys/policies/acl) (HTTP 403)
+  [ OK ] NO lee montajes (sys/mounts) (HTTP 403)
+  [ OK ] NO lee auditoria (sys/audit) (HTTP 403)
+  [ OK ] NO lee roles AppRole (HTTP 403)
+  [ OK ] NO genera secret_id (HTTP 403)
+  [ OK ] NO accede a Raft (snapshot) (HTTP 403)
+  [ OK ] NO puede sellar la boveda (HTTP 403)
+  [ OK ] puede consultar su propio token (HTTP 200)
+  [ OK ] puede renovar su propio token (HTTP 200)
+  [ OK ] sin token: lectura rechazada (HTTP 403)
+  [ OK ] token invalido: lectura rechazada (HTTP 403)
+  [ OK ] login con secret_id incorrecto rechazado (HTTP 400)
+  [ OK ] revoke-self funciona (HTTP 204)
+  [ OK ] token revocado ya no lee (HTTP 403)
+== Sistema g12-lexflow (puerto 3012) ==
+  [ OK ] login AppRole entrega token
+  [ OK ] token tiene la politica g12-lexflow
+  [ OK ] token NO tiene la politica del otro sistema (g1-control-financiero)
+  [ OK ] token NO tiene admin-secretos
+  [ OK ] token NO tiene root
+  [ OK ] TTL del token <= 3600 s (actual: 3600)
+  [ OK ] lee su secreto database (HTTP 200)
+  [ OK ] lee su secreto app (HTTP 200)
+  [ OK ] lista sus secretos (HTTP 200)
+  [ OK ] NO lee secretos de g1-control-financiero (HTTP 403)
+  [ OK ] NO lista secretos de g1-control-financiero (HTTP 403)
+  [ OK ] NO lee metadatos de g1-control-financiero (HTTP 403)
+  [ OK ] NO lee otros prefijos (secret/otro/x) (HTTP 403)
+  [ OK ] NO escribe en su propio prefijo (HTTP 403)
+  [ OK ] NO modifica su secreto existente (HTTP 403)
+  [ OK ] NO borra su secreto (HTTP 403)
+  [ OK ] NO destruye versiones (HTTP 403)
+  [ OK ] NO lee politicas (sys/policies/acl) (HTTP 403)
+  [ OK ] NO lee montajes (sys/mounts) (HTTP 403)
+  [ OK ] NO lee auditoria (sys/audit) (HTTP 403)
+  [ OK ] NO lee roles AppRole (HTTP 403)
+  [ OK ] NO genera secret_id (HTTP 403)
+  [ OK ] NO accede a Raft (snapshot) (HTTP 403)
+  [ OK ] NO puede sellar la boveda (HTTP 403)
+  [ OK ] puede consultar su propio token (HTTP 200)
+  [ OK ] puede renovar su propio token (HTTP 200)
+  [ OK ] sin token: lectura rechazada (HTTP 403)
+  [ OK ] token invalido: lectura rechazada (HTTP 403)
+  [ OK ] login con secret_id incorrecto rechazado (HTTP 400)
+  [ OK ] revoke-self funciona (HTTP 204)
+  [ OK ] token revocado ya no lee (HTTP 403)
+== Aislamiento entre sistemas ==
+  [ OK ] role_id de G1 + secret_id de G12 rechazado (HTTP 400)
+  [ OK ] role_id de G12 + secret_id de G1 rechazado (HTTP 400)
+== Politica admin-secretos ==
+  [ OK ] admin escribe un secreto (HTTP 200)
+  [ OK ] admin lee ese secreto (HTTP 200)
+  [ OK ] admin lee secretos de G1 (HTTP 200)
+  [ OK ] admin NO purga el secreto de prueba (HTTP 403)
+  [ OK ] admin admite borrado reversible (HTTP 204)
+  [ OK ] admin NO destruye versiones (HTTP 403)
+  [ OK ] admin NO modifica el rol g1-control-financiero (HTTP 403)
+  [ OK ] admin consulta role_id g1-control-financiero (HTTP 200)
+  [ OK ] admin NO modifica el rol g12-lexflow (HTTP 403)
+  [ OK ] admin consulta role_id g12-lexflow (HTTP 200)
+  [ OK ] admin NO puede sellar la boveda (HTTP 403)
+  [ OK ] admin NO accede a sys/raw (HTTP 403)
+  [ OK ] admin NO modifica politicas (HTTP 403)
+  [ OK ] admin NO deshabilita la auditoria (HTTP 403)
+  [ OK ] admin NO crea tokens root (HTTP 403)
+  [ OK ] revoca token administrativo (HTTP 204)
+Resultado: 88 correctas, 0 con fallo
+OK: backup sin KV
+OK: backup sin Transit
+OK: g1-control-financiero setup idempotente
+OK: g1-control-financiero ida y vuelta
+OK: g1-control-financiero denegado transit/encrypt/g12-lexflow
+OK: g1-control-financiero denegado transit/decrypt/g12-lexflow
+OK: g1-control-financiero denegado transit/keys/g1-control-financiero/rotate
+OK: g1-control-financiero denegado transit/keys/g1-control-financiero
+OK: g1-control-financiero denegado transit/keys/g1-control-financiero/config
+OK: g1-control-financiero denegado transit/export/encryption-key/g1-control-financiero
+OK: rotador sin KV
+OK: rotador sin descifrado
+OK: g1-control-financiero rotacion y compatibilidad
+OK: otra clave no puede descifrar
+OK: g1-control-financiero renovacion real
+OK: g12-lexflow setup idempotente
+OK: g12-lexflow ida y vuelta
+OK: g12-lexflow denegado transit/encrypt/g1-control-financiero
+OK: g12-lexflow denegado transit/decrypt/g1-control-financiero
+OK: g12-lexflow denegado transit/keys/g12-lexflow/rotate
+OK: g12-lexflow denegado transit/keys/g12-lexflow
+OK: g12-lexflow denegado transit/keys/g12-lexflow/config
+OK: g12-lexflow denegado transit/export/encryption-key/g12-lexflow
+OK: rotador sin KV
+OK: rotador sin descifrado
+OK: g12-lexflow rotacion y compatibilidad
+OK: otra clave no puede descifrar
+OK: g12-lexflow renovacion real
+### [5/6] Credenciales y clientes
+[ OK ] Credenciales de g1-control-financiero guardadas en /tmp/p4-test.9MhkWixA/creds/g1-control-financiero.env (modo 600)
+openbao-20261213T182444939953319Z.snap: OK
+[ OK ] Snapshot guardado en /tmp/p4-test.9MhkWixA/backup/openbao-20261213T182444939953319Z.snap
+Lectura KV correcta
+Transit correcto
+Python: KV y Transit correctos
+Node: KV y Transit correctos
+[ OK ] Credenciales de g12-lexflow guardadas en /tmp/p4-test.9MhkWixA/creds/g12-lexflow.env (modo 600)
+Lectura KV correcta
+Transit correcto
+Python: KV y Transit correctos
+Node: KV y Transit correctos
+### [6/6] Persistencia Raft tras reinicio
+OK: tras reiniciar queda SELLADA
+OK: los secretos persisten (G12 app_port=3012)
+OK: la interfaz web responde en /ui/
+openbao-20261213T182451071023339Z.snap: OK
+[ OK ] Snapshot guardado en /tmp/p4-test.9MhkWixA/restore/openbao-20261213T182451071023339Z.snap
+openbao-20261213T182451071023339Z.snap: OK
+OK: restauracion Raft y versiones Transit
+OK: el registro de auditoria contiene eventos
+(sandbox eliminado)
+OK: sin directorio temporal ni listeners del sandbox
+SANDBOX COMPLETADO CON EXITO
+Validacion completa: APROBADO /home/jhon/p4-final-avaie_c_

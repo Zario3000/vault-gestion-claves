@@ -1,0 +1,8 @@
+MainPID=1698
+NRestarts=0
+MemoryCurrent=181694464
+CPUQuotaPerSecUSec=infinity
+MemoryAccounting=yes
+MemoryHigh=infinity
+MemoryMax=infinity
+MemorySwapMax=0

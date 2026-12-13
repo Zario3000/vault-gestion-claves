@@ -1,0 +1,8 @@
+MainPID=1698
+NRestarts=0
+MemoryCurrent=181694464
+CPUQuotaPerSecUSec=1s
+MemoryAccounting=yes
+MemoryHigh=402653184
+MemoryMax=536870912
+MemorySwapMax=0
