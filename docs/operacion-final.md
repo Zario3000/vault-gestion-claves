@@ -28,6 +28,18 @@ En `rendimiento.json` compare por grupo la fila de concurrencia 0 con las siguie
 
 ### Límites opcionales y cgroups v2
 
+La validación normal no exige instalar cuotas. El kernel puede exponer `cpu.stat` aunque el grupo padre no haya habilitado CPU para el servicio. En ese caso la ausencia de `cpu.max` queda registrada como `null` en `cgroups.txt` y se continúan los ensayos aislados. Si todos pasan, `resultado.json` indica `APROBADO_CON_ADVERTENCIAS`. Una interfaz ausente no equivale al valor explícito `max`. El modo estricto exige los controladores, todas las interfaces y los valores del perfil.
+
+Diagnóstico de solo lectura desde la raíz del repositorio:
+
+```bash
+python3 scripts/check-cgroups.py
+systemctl show openbao.service -p ControlGroup -p CPUQuotaPerSecUSec -p MemoryMax
+systemctl show system.slice -p DisableControllers
+```
+
+Si CPU está disponible en la raíz y falta en el padre, systemd puede habilitarla al solicitar una cuota. Si la raíz no la ofrece, revise la jerarquía v2 y el soporte del kernel antes de cambiar propiedades. No escriba directamente en cgroup.subtree_control. El validador falla ante errores de permisos, grupo inexistente, contadores inválidos o interfaces obligatorias ausentes. No aplica cambios al servicio.
+
 `python3 scripts/check-cgroups.py` lee el grupo real de openbao.service. El complemento opcional fija una CPU equivalente, presión de memoria a 384 MiB, máximo de 512 MiB y swap cero. Son valores de ensayo. Una cuota demasiado baja puede ralentizar Raft o provocar OOM. Dimensionar en una VM de laboratorio antes de adoptar. Use una ventana con custodios disponibles y copia verificada. Conservar cualquier complemento anterior.
 
 ```bash

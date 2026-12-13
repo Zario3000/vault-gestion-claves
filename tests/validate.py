@@ -1,5 +1,6 @@
 """Punto de entrada de validacion integral en Ubuntu. Ejecutar sin sudo."""
 from pathlib import Path
+import argparse
 import datetime
 import json
 import os
@@ -9,6 +10,9 @@ import sys
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--require-limits", action="store_true", help="Exigir el perfil 20-resources")
+args = parser.parse_args()
 os.chdir(root)
 if sys.platform != "linux" or os.geteuid() == 0:
     sys.exit("Ejecutar en Ubuntu como usuario normal")
@@ -22,7 +26,8 @@ print("Evidencias:", out, flush=True)
 env = {k: v for k, v in os.environ.items() if k in
        ("PATH", "HOME", "LANG", "LC_ALL", "USER", "TERM")}
 env["PYTHONDONTWRITEBYTECODE"] = "1"
-summary = {"utc": datetime.datetime.now(datetime.timezone.utc).isoformat(), "resultado": "INCOMPLETO"}
+summary = {"utc": datetime.datetime.now(datetime.timezone.utc).isoformat(), "resultado": "INCOMPLETO",
+           "limites_obligatorios": args.require_limits, "advertencias": []}
 report = out/"resultado.json"
 
 
@@ -39,9 +44,11 @@ def run(name, *args):
                 log.write(line)
                 print(line, end="", flush=True)
         summary[name] = proc.returncode
-        save()
         if proc.returncode:
+            summary["resultado"] = "FALLIDO"
+            save()
             sys.exit("Fallo en " + name)
+        save()
 
 
 save()
@@ -62,7 +69,13 @@ run("unidades", "systemd-analyze", "verify", "config/systemd/p4-backup.service",
 run("servicio", "systemctl", "show", "openbao.service", "-p", "ActiveState", "-p", "Restart",
     "-p", "NRestarts", "-p", "ControlGroup", "-p", "MemoryCurrent", "-p", "CPUUsageNSec")
 run("activo", "systemctl", "is-active", "openbao.service")
-run("cgroups", "python3", "scripts/check-cgroups.py", *sys.argv[1:])
+flags = ["--require-limits"] if args.require_limits else []
+run("cgroups", "python3", "scripts/check-cgroups.py", *flags)
+diagnostic = json.loads((out/"cgroups.txt").read_text())
+summary["advertencias"] = diagnostic["advertencias"]
+save()
+for warning in summary["advertencias"]:
+    print("[ADVERTENCIA] cgroups:", warning, flush=True)
 run("https", "bash", "tests/test-access.sh")
 samples = [json.loads(line) for line in (out/"https.txt").read_text().splitlines()
            if line.startswith('{"group":')]
@@ -73,6 +86,6 @@ if (len(samples) != 10 or {(r["group"], r["concurrency"]) for r in samples} != e
     sys.exit("Mediciones incompletas")
 (out/"rendimiento.json").write_text(json.dumps(samples, indent=2) + "\n")
 run("http-local", "bash", "tests/sandbox-test.sh")
-summary["resultado"] = "APROBADO"
+summary["resultado"] = "APROBADO_CON_ADVERTENCIAS" if summary["advertencias"] else "APROBADO"
 save()
-print("Validacion completa:", out)
+print("Validacion completa:", summary["resultado"], out)

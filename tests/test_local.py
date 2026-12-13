@@ -76,18 +76,72 @@ class Local(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 private["tls_check"]("192.168.20.11", cert, cert, key)
 
+    def cgroup(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        path = root / "system.slice" / "openbao.service"
+        path.mkdir(parents=True)
+        (root/"cgroup.controllers").write_text("cpu memory io")
+        (path.parent/"cgroup.subtree_control").write_text("cpu memory")
+        (path/"cgroup.controllers").write_text("cpu memory")
+        for name, value in {"cpu.max": "100000 100000", "cpu.stat": "usage_usec 456",
+                            "memory.current": "4096", "memory.high": str(384*1024**2),
+                            "memory.max": str(512*1024**2), "memory.swap.max": "0",
+                            "memory.events": "oom 0"}.items():
+            (path/name).write_text(value)
+        return root, path
+
     def test_cgroup(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp)
-            for name, value in {"cpu.max": "100000 100000", "cpu.stat": "usage_usec 456",
-                                "memory.current": "4096", "memory.high": str(384*1024**2),
-                                "memory.max": str(512*1024**2), "memory.swap.max": "0",
-                                "memory.events": "oom 0"}.items():
+        root, path = self.cgroup()
+        self.assertEqual(inspect(path, True, root=root)["advertencias"], [])
+        for name, value in (("cpu.max", "max 100000"), ("memory.max", "max"),
+                            ("memory.high", "max"), ("memory.swap.max", "max")):
+            with self.subTest(name=name):
+                old = (path/name).read_text()
                 (path/name).write_text(value)
-            inspect(path, True)
-            (path/"memory.max").write_text("max")
-            with self.assertRaises(ValueError):
-                inspect(path, True)
+                with self.assertRaisesRegex(ValueError, name):
+                    inspect(path, True, root=root)
+                (path/name).write_text(old)
+
+    def test_cpu_not_enabled(self):
+        root, path = self.cgroup()
+        (path.parent/"cgroup.subtree_control").write_text("memory")
+        (path/"cgroup.controllers").write_text("memory")
+        (path/"cpu.max").unlink()
+        result = inspect(path, root=root)
+        self.assertIsNone(result["cpu.max"])
+        self.assertEqual(result["cpu.stat"], "usage_usec 456")
+        self.assertIn("cpu no habilitado", result["advertencias"][0])
+        (root/"cgroup.controllers").write_text("memory")
+        self.assertIn("cpu no disponible", inspect(path, root=root)["advertencias"][0])
+        with self.assertRaisesRegex(ValueError, "cpu.max"):
+            inspect(path, True, root=root)
+
+    def test_missing_swap(self):
+        root, path = self.cgroup()
+        (path/"memory.swap.max").unlink()
+        self.assertTrue(inspect(path, root=root)["advertencias"])
+        with self.assertRaisesRegex(ValueError, "memory.swap.max"):
+            inspect(path, True, root=root)
+
+    def test_cgroup_errors(self):
+        for name in ("cpu.max", "cpu.stat", "memory.current", "memory.events", "memory.high",
+                     "memory.max", "cgroup.controllers"):
+            with self.subTest(name=name):
+                root, path = self.cgroup()
+                (path/name).unlink()
+                with self.assertRaises((ValueError, FileNotFoundError)):
+                    inspect(path, root=root)
+        root, path = self.cgroup()
+        (path/"cpu.max").write_text("0 0")
+        with self.assertRaises(ValueError):
+            inspect(path, root=root)
+        with self.assertRaises(ValueError):
+            inspect(root, root=root)
+        with patch.object(Path, "read_text", side_effect=PermissionError):
+            with self.assertRaises(PermissionError):
+                inspect(path, root=root)
 
     def test_client(self):
         client = OpenBaoClient("https://example.invalid", "demo", "demo", "secret/data/g12-lexflow")

@@ -32,7 +32,7 @@ Las corridas de concurrencia alta duraron fracciones de segundo. La granularidad
 
 ## Pendiente en Ubuntu VMware y con los equipos
 
-- [ ] Confirmar versión y cambios locales, revisar el [procedimiento de instalación](instalacion-ubuntu.md) y ejecutar `python3 tests/validate.py` sin sudo. Adjuntar la carpeta nueva revisada, incluido resultado.json con APROBADO.
+- [ ] Confirmar versión y cambios locales, revisar el [procedimiento de instalación](instalacion-ubuntu.md) y ejecutar `python3 tests/validate.py` sin sudo. Adjuntar la carpeta nueva revisada, incluido resultado.json. Si figura APROBADO_CON_ADVERTENCIAS, documentar los recursos no verificables de cgroups.txt. Para acreditar las cuotas del perfil se requiere APROBADO con `--require-limits`.
 - [ ] Revisar permisos 0600 y 0700, ambas ejecuciones del sandbox, auditoría, ausencia de archivos temporales y puertos 18200 y 18201 libres al finalizar.
 - [ ] Verificar las unidades con systemd, copia por el timer, SHA-256, copia externa y caducidad del SecretID. Registrar responsables de custodia y recuperación.
 - [ ] Medir cgroups efectivos, repetir carga y comparar reposo con carga. Si se instala el perfil de cuotas, repetir con `--require-limits`. Documentar cualquier evento de presión u OOM.
