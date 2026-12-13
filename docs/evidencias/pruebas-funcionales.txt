@@ -1,0 +1,88 @@
+
+== Infraestructura ==
+  [ OK ] KV v2 montado en secret/
+  [ OK ] AppRole habilitado
+  [ OK ] auditoria activa (to-file/)
+  [ OK ] politica g1-control-financiero existe
+  [ OK ] politica g12-lexflow existe
+  [ OK ] politica admin-secretos existe
+  [ OK ] demo cargada (secret/g1-control-financiero/database)
+  [ OK ] demo cargada (secret/g12-lexflow/database)
+== Sistema g1-control-financiero (puerto 3001) ==
+  [ OK ] login AppRole entrega token
+  [ OK ] token tiene la politica g1-control-financiero
+  [ OK ] token NO tiene la politica del otro sistema (g12-lexflow)
+  [ OK ] token NO tiene admin-secretos
+  [ OK ] token NO tiene root
+  [ OK ] TTL del token <= 3600 s (actual: 3599)
+  [ OK ] lee su secreto database (HTTP 200)
+  [ OK ] lee su secreto app (HTTP 200)
+  [ OK ] lista sus secretos (HTTP 200)
+  [ OK ] NO lee secretos de g12-lexflow (HTTP 403)
+  [ OK ] NO lista secretos de g12-lexflow (HTTP 403)
+  [ OK ] NO lee metadatos de g12-lexflow (HTTP 403)
+  [ OK ] NO lee otros prefijos (secret/otro/x) (HTTP 403)
+  [ OK ] NO escribe en su propio prefijo (HTTP 403)
+  [ OK ] NO modifica su secreto existente (HTTP 403)
+  [ OK ] NO borra su secreto (HTTP 403)
+  [ OK ] NO destruye versiones (HTTP 403)
+  [ OK ] NO lee politicas (sys/policies/acl) (HTTP 403)
+  [ OK ] NO lee montajes (sys/mounts) (HTTP 403)
+  [ OK ] NO lee auditoria (sys/audit) (HTTP 403)
+  [ OK ] NO lee roles AppRole (HTTP 403)
+  [ OK ] NO genera secret_id (HTTP 403)
+  [ OK ] NO accede a Raft (snapshot) (HTTP 403)
+  [ OK ] NO puede sellar la boveda (HTTP 403)
+  [ OK ] puede consultar su propio token (HTTP 200)
+  [ OK ] puede renovar su propio token (HTTP 200)
+  [ OK ] sin token: lectura rechazada (HTTP 403)
+  [ OK ] token invalido: lectura rechazada (HTTP 403)
+  [ OK ] login con secret_id incorrecto rechazado (HTTP 400)
+  [ OK ] revoke-self funciona (HTTP 204)
+  [ OK ] token revocado ya no lee (HTTP 403)
+== Sistema g12-lexflow (puerto 3012) ==
+  [ OK ] login AppRole entrega token
+  [ OK ] token tiene la politica g12-lexflow
+  [ OK ] token NO tiene la politica del otro sistema (g1-control-financiero)
+  [ OK ] token NO tiene admin-secretos
+  [ OK ] token NO tiene root
+  [ OK ] TTL del token <= 3600 s (actual: 3599)
+  [ OK ] lee su secreto database (HTTP 200)
+  [ OK ] lee su secreto app (HTTP 200)
+  [ OK ] lista sus secretos (HTTP 200)
+  [ OK ] NO lee secretos de g1-control-financiero (HTTP 403)
+  [ OK ] NO lista secretos de g1-control-financiero (HTTP 403)
+  [ OK ] NO lee metadatos de g1-control-financiero (HTTP 403)
+  [ OK ] NO lee otros prefijos (secret/otro/x) (HTTP 403)
+  [ OK ] NO escribe en su propio prefijo (HTTP 403)
+  [ OK ] NO modifica su secreto existente (HTTP 403)
+  [ OK ] NO borra su secreto (HTTP 403)
+  [ OK ] NO destruye versiones (HTTP 403)
+  [ OK ] NO lee politicas (sys/policies/acl) (HTTP 403)
+  [ OK ] NO lee montajes (sys/mounts) (HTTP 403)
+  [ OK ] NO lee auditoria (sys/audit) (HTTP 403)
+  [ OK ] NO lee roles AppRole (HTTP 403)
+  [ OK ] NO genera secret_id (HTTP 403)
+  [ OK ] NO accede a Raft (snapshot) (HTTP 403)
+  [ OK ] NO puede sellar la boveda (HTTP 403)
+  [ OK ] puede consultar su propio token (HTTP 200)
+  [ OK ] puede renovar su propio token (HTTP 200)
+  [ OK ] sin token: lectura rechazada (HTTP 403)
+  [ OK ] token invalido: lectura rechazada (HTTP 403)
+  [ OK ] login con secret_id incorrecto rechazado (HTTP 400)
+  [ OK ] revoke-self funciona (HTTP 204)
+  [ OK ] token revocado ya no lee (HTTP 403)
+== Aislamiento entre sistemas ==
+  [ OK ] role_id de G1 + secret_id de G12 rechazado (HTTP 400)
+== Politica admin-secretos ==
+  [ OK ] admin escribe un secreto (HTTP 200)
+  [ OK ] admin lee ese secreto (HTTP 200)
+  [ OK ] admin lee secretos de G1 (HTTP 200)
+  [ OK ] admin elimina el secreto de prueba (HTTP 204)
+  [ OK ] admin NO puede sellar la boveda (HTTP 403)
+  [ OK ] admin NO accede a sys/raw (HTTP 403)
+  [ OK ] admin NO modifica politicas (HTTP 403)
+  [ OK ] admin NO deshabilita la auditoria (HTTP 403)
+  [ OK ] admin NO crea tokens root (HTTP 403)
+
+Resultado: 80 correctas, 0 con fallo

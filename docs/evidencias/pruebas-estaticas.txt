@@ -1,0 +1,88 @@
+== Scripts ==
+  [ OK ] sintaxis bash: scripts/approle-credentials.sh
+  [ OK ] sintaxis bash: scripts/backup.sh
+  [ OK ] sintaxis bash: scripts/init-vault.sh
+  [ OK ] sintaxis bash: scripts/install.sh
+  [ OK ] sintaxis bash: scripts/setup-vault.sh
+  [ OK ] sintaxis bash: scripts/start.sh
+  [ OK ] sintaxis bash: scripts/status.sh
+  [ OK ] sintaxis bash: scripts/uninstall.sh
+  [ OK ] sintaxis bash: scripts/unseal.sh
+  [ OK ] sintaxis bash: scripts/lib/common.sh
+  [ OK ] sintaxis bash: tests/sandbox-test.sh
+  [ OK ] sintaxis bash: tests/static-checks.sh
+  [ OK ] sintaxis bash: tests/test-access.sh
+  [ OK ] sintaxis bash: examples/curl/read-secret.sh
+  [ OK ] python: sintaxis de openbao_client.py
+  [OMITIDO] shellcheck no esta instalado
+  [ OK ] ejecutable: scripts/approle-credentials.sh
+  [ OK ] ejecutable: scripts/backup.sh
+  [ OK ] ejecutable: scripts/init-vault.sh
+  [ OK ] ejecutable: scripts/install.sh
+  [ OK ] ejecutable: scripts/setup-vault.sh
+  [ OK ] ejecutable: scripts/start.sh
+  [ OK ] ejecutable: scripts/status.sh
+  [ OK ] ejecutable: scripts/uninstall.sh
+  [ OK ] ejecutable: scripts/unseal.sh
+  [ OK ] ejecutable: tests/sandbox-test.sh
+  [ OK ] ejecutable: tests/static-checks.sh
+  [ OK ] ejecutable: tests/test-access.sh
+  [ OK ] ejecutable: examples/curl/read-secret.sh
+  [FALLA] ningun archivo del repo tiene modo 777/666
+  [ OK ] ningun script usa chmod 777/666
+  [ OK ] ningun script usa 'curl -k' / --insecure
+  [ OK ] sin modo dev (bao server -dev)
+  [ OK ] sin Docker
+== Correcciones de auditoria (C1-C6) ==
+  [ OK ] C1 install.sh detecta 'instalado' con dpkg-query (estado ii), no con dpkg -s
+  [ OK ] C2 unseal.sh no oculta el aviso de la clave (sin >/dev/null en 'operator unseal')
+  [ OK ] C3 README/wsl2-vs-server mencionan localhostForwarding
+  [ OK ] C3 ningun documento aconseja usar la IP de WSL como acceso
+  [ OK ] C4 /etc/openbao queda root:openbao (no openbao:openbao)
+  [ OK ] C4 openbao.env se corrige a root:openbao 0640
+  [ OK ] C5 README documenta export BAO_ADDR=http://127.0.0.1:8200
+  [ OK ] C5 operaciones.md documenta export BAO_ADDR=http://127.0.0.1:8200
+  [ OK ] C6 apt-get install usa --force-confold
+== Secretos y Git ==
+  [ OK ] .gitignore ignora .env
+  [ OK ] .gitignore ignora claves y certificados privados
+  [ OK ] .gitignore ignora snapshots
+  [ OK ] .env.example existe
+  [ OK ] .env.example no contiene token ni claves
+  [ OK ] sin tokens reales (hvs./hvb./s.xxxx) en el repo
+  [ OK ] sin claves privadas PEM en el repo
+  [ OK ] sin salidas de init (Unseal Key N: / Initial Root Token:) con valores
+  [ OK ] secretos de demo marcados como FICTICIOS
+  [ OK ] git ignora .env
+  [ OK ] git: no hay archivos sensibles versionados
+== Configuracion ==
+  [ OK ] config/openbao.wsl.hcl: almacenamiento raft
+  [ OK ] config/openbao.wsl.hcl: ui = true
+  [ OK ] config/openbao.wsl.hcl: escucha en 127.0.0.1:8200
+  [ OK ] config/openbao.wsl.hcl: no escucha en 0.0.0.0
+  [ OK ] config/openbao.wsl.hcl: cluster_addr definido (obligatorio con Raft)
+  [ OK ] config/openbao.wsl.hcl: auditoria declarativa (audit "file")
+  [ OK ] config/openbao.wsl.hcl: sin campos obsoletos (disable_mlock)
+  [ OK ] config/openbao.server.hcl: almacenamiento raft
+  [ OK ] config/openbao.server.hcl: ui = true
+  [ OK ] config/openbao.server.hcl: escucha en 127.0.0.1:8200
+  [ OK ] config/openbao.server.hcl: no escucha en 0.0.0.0
+  [ OK ] config/openbao.server.hcl: cluster_addr definido (obligatorio con Raft)
+  [ OK ] config/openbao.server.hcl: auditoria declarativa (audit "file")
+  [ OK ] config/openbao.server.hcl: sin campos obsoletos (disable_mlock)
+  [ OK ] perfil wsl: HTTP solo con loopback (tls_disable + 127.0.0.1)
+  [ OK ] perfil server: HTTPS (tls_cert_file / tls_key_file) y sin tls_disable
+  [ OK ] drop-in systemd no redefine ExecStart
+== Politicas ==
+  [ OK ] policies/g1-control-financiero.hcl: solo menciona rutas propias
+  [ OK ] policies/g1-control-financiero.hcl: no menciona al otro sistema en rutas
+  [ OK ] policies/g1-control-financiero.hcl: sin comodines amplios (secret/*, +, sudo, delete, update, create)
+  [ OK ] policies/g1-control-financiero.hcl: sin acceso a sys/
+  [ OK ] policies/g12-lexflow.hcl: solo menciona rutas propias
+  [ OK ] policies/g12-lexflow.hcl: no menciona al otro sistema en rutas
+  [ OK ] policies/g12-lexflow.hcl: sin comodines amplios (secret/*, +, sudo, delete, update, create)
+  [ OK ] policies/g12-lexflow.hcl: sin acceso a sys/
+  [ OK ] admin-secretos no concede sudo ni sys/raw ni sys/seal
+  [ OK ] ninguna politica es 'path "*"'
+
+Resultado: 79 correctas, 1 con fallo
